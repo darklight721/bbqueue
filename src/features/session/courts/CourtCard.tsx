@@ -33,9 +33,11 @@ function BusyCourt({ court, match }: { court: Court; match: Match }) {
       aria-labelledby={headingId}
       className="flex flex-col overflow-hidden rounded-box border-2 border-primary bg-base-100 shadow-md"
     >
-      {/* Wraps the timer onto its own line when a long timer and the "to N" tag don't fit. */}
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-primary px-4 py-3 text-primary-content">
-        <div className="flex min-w-0 items-center gap-1">
+      {/* One row on a phone for a two-digit Court name ("Court 12" on an iPhone 12); wraps the timer
+          onto its own line when a long timer or the "to N" tag doesn't fit. */}
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 bg-primary px-4 py-3 text-primary-content">
+        {/* -mr-2: the pencil's 44px tap target is mostly empty space; let the gap sit inside it. */}
+        <div className="-mr-2 flex min-w-0 items-center gap-1">
           <h3 id={headingId} className="min-w-0 font-display text-3xl break-words uppercase">
             {court.name}
           </h3>
@@ -147,8 +149,8 @@ function IdleCourt({ court }: { court: Court }) {
       aria-labelledby={headingId}
       className="flex flex-col overflow-hidden rounded-box border-2 border-base-300 bg-base-100"
     >
-      <header className="flex items-center gap-3 bg-base-200 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-1">
+      <header className="flex items-center gap-2 bg-base-200 px-4 py-3">
+        <div className="-mr-2 flex min-w-0 items-center gap-1">
           <h3 id={headingId} className="min-w-0 font-display text-3xl break-words uppercase">
             {court.name}
           </h3>
