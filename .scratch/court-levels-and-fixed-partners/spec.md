@@ -2,6 +2,8 @@
 
 Status: ready-for-agent
 
+Tickets: [01 Court levels](issues/01-court-levels.md), [02 Fixed partners](issues/02-fixed-partners.md) (blocked by 01).
+
 Vocabulary per `GLOSSARY.md`. This spec adds **Court levels** and **Fixed partners**, and changes **Lineup**, **Up next** and **Spare players**. The queueing decisions are in ADR-0011.
 
 ## Problem
