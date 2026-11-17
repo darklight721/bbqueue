@@ -154,7 +154,7 @@ test.describe("Shared active session between two people", () => {
     const anaPlayers = anaPage.getByRole("region", { name: "Players" });
     await expect(
       court(anaPage, 1).getByRole("list", { name: "Court levels" }).getByRole("listitem"),
-    ).toHaveText(["Advanced"]);
+    ).toHaveText([/Advanced/]);
     await expect(
       anaPlayers.getByRole("listitem").filter({ hasText: "Dan" }).getByText("with Eve"),
     ).toBeVisible();

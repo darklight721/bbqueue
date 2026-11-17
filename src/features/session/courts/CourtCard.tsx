@@ -37,30 +37,32 @@ function BusyCourt({ court, match }: { court: Court; match: Match }) {
     >
       {/* One row on a phone for a two-digit Court name ("Court 12" on an iPhone 12); wraps the timer
           onto its own line when a long timer or the "to N" tag doesn't fit. */}
-      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 bg-primary px-4 py-3 text-primary-content">
-        {/* -mr-2: the pencil's 44px tap target is mostly empty space; let the gap sit inside it. */}
-        <div className="-mr-2 flex min-w-0 items-center gap-1">
-          <h3 id={headingId} className="min-w-0 font-display text-3xl break-words uppercase">
-            {court.name}
-          </h3>
-          {readOnly ? null : <CourtEdit court={court} />}
+      <header className="flex flex-col gap-1 bg-primary px-4 py-3 text-primary-content">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {/* -mr-2 (host only): the pencil's 44px tap target is mostly empty space; let the gap sit inside it. */}
+          <div className={`flex min-w-0 items-center gap-1 ${readOnly ? "" : "-mr-2"}`}>
+            <h3 id={headingId} className="min-w-0 font-display text-3xl break-words uppercase">
+              {court.name}
+            </h3>
+            {readOnly ? null : <CourtEdit court={court} />}
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-xs font-bold tracking-wider uppercase">
+            <span className="size-2 animate-pulse rounded-full bg-volt" aria-hidden="true" />
+            Playing
+            {/* Only when this match started under a different point system than the current one. */}
+            {match.target !== session.pointSystem ? (
+              <span className="whitespace-nowrap text-volt">
+                to {match.target}
+                <span className="sr-only"> points</span>
+              </span>
+            ) : null}
+          </span>
+          <MatchTimer
+            startedAt={match.startedAt}
+            className="ml-auto font-display text-3xl font-bold"
+          />
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-xs font-bold tracking-wider uppercase">
-          <span className="size-2 animate-pulse rounded-full bg-volt" aria-hidden="true" />
-          Playing
-          {/* Only when this match started under a different point system than the current one. */}
-          {match.target !== session.pointSystem ? (
-            <span className="whitespace-nowrap text-volt">
-              to {match.target}
-              <span className="sr-only"> points</span>
-            </span>
-          ) : null}
-        </span>
         <CourtLevelBadges court={court} tone="busy" />
-        <MatchTimer
-          startedAt={match.startedAt}
-          className="ml-auto font-display text-3xl font-bold"
-        />
       </header>
 
       <div className="flex-1 p-4">
@@ -152,28 +154,30 @@ function IdleCourt({ court }: { court: Court }) {
       aria-labelledby={headingId}
       className="flex flex-col overflow-hidden rounded-box border-2 border-base-300 bg-base-100"
     >
-      <header className="flex items-center gap-2 bg-base-200 px-4 py-3">
-        <div className="-mr-2 flex min-w-0 items-center gap-1">
-          <h3 id={headingId} className="min-w-0 font-display text-3xl break-words uppercase">
-            {court.name}
-          </h3>
-          {readOnly ? null : <CourtEdit court={court} />}
+      <header className="flex flex-col gap-1 bg-base-200 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <div className={`flex min-w-0 items-center gap-1 ${readOnly ? "" : "-mr-2"}`}>
+            <h3 id={headingId} className="min-w-0 font-display text-3xl break-words uppercase">
+              {court.name}
+            </h3>
+            {readOnly ? null : <CourtEdit court={court} />}
+          </div>
+          <span className="rounded-full border-[1.5px] border-base-content/25 px-2.5 py-0.5 text-xs font-bold tracking-wider text-base-content/70 uppercase">
+            Idle
+          </span>
+          {readOnly ? null : (
+            <button
+              type="button"
+              className="btn -my-2 -mr-2 ml-auto btn-square size-11 btn-ghost text-base-content/60 hover:text-error"
+              aria-label={`Remove ${court.name}`}
+              title="Remove court"
+              onClick={() => actions.removeCourt(court.id)}
+            >
+              <TrashIcon className="size-6" />
+            </button>
+          )}
         </div>
-        <span className="rounded-full border-[1.5px] border-base-content/25 px-2.5 py-0.5 text-xs font-bold tracking-wider text-base-content/70 uppercase">
-          Idle
-        </span>
         <CourtLevelBadges court={court} tone="idle" />
-        {readOnly ? null : (
-          <button
-            type="button"
-            className="btn -my-2 -mr-2 ml-auto btn-square size-11 btn-ghost text-base-content/60 hover:text-error"
-            aria-label={`Remove ${court.name}`}
-            title="Remove court"
-            onClick={() => actions.removeCourt(court.id)}
-          >
-            <TrashIcon className="size-6" />
-          </button>
-        )}
       </header>
 
       <div className="flex-1 p-4">

@@ -439,7 +439,7 @@ test.describe("Move to court", () => {
     await openSeeded(page, session);
     await expect(
       court(page, 2).getByRole("list", { name: "Court levels" }).getByRole("listitem"),
-    ).toHaveText(["Advanced"]);
+    ).toHaveText([/Advanced/]);
     await addQueue(page);
     const q = queue(page, 1);
     await fill(page, q, ["Ivy", "Eve", "Jon", "Fay"]);

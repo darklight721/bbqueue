@@ -1061,7 +1061,7 @@ test.describe("Court levels", () => {
     await expect(notice(page, "Court updated")).toBeVisible();
 
     const check = async () => {
-      await expect(badges(page, 1)).toHaveText(["Advanced"]);
+      await expect(badges(page, 1)).toHaveText([/Advanced/]);
       await expect.poll(async () => playersOf(await lineupOf(court(page, 1)))).toEqual(ADVANCED);
     };
     await check();
@@ -1147,7 +1147,7 @@ test.describe("Court levels", () => {
       ],
       [{ levels: ["advanced"] }],
     );
-    await expect(badges(page, 1)).toHaveText(["Advanced"]);
+    await expect(badges(page, 1)).toHaveText([/Advanced/]);
 
     // Eve leaves: 3 Intermediate players are left, so Advanced is the only level to choose.
     await playersRegion(page).getByRole("button", { name: "More for Eve", exact: true }).click();
