@@ -1,6 +1,6 @@
 # Mixing within a one-Match Fairness tolerance
 
-Supersedes the priority order in ADR-0003. The hard rules, Rest and the latecomer principle still stand.
+Supersedes the priority order in ADR-0003. The hard rules, Rest and the latecomer principle still stand. Hard rules extended by [ADR-0011](0011-court-levels-and-fixed-partners-are-hard-rules.md) (Court levels, Fixed partners).
 
 Amended 2026-10-30: rule 2's limit is now max(2 × Courts, floor(players / 4)) instead of 2 × Courts. With the old limit, 12, 16 and 20 players on 1 Court and 24 on 2 Courts locked into fixed groups. See Consequences and Considered options.
 

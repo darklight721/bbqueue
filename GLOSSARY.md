@@ -95,6 +95,10 @@ A playing area in a Session, known by its Court name. Either Idle or Busy (has a
 What a Court is called, so it matches the court at the venue. Starts as "Court 1", "Court 2" and so on, and the Session host can change it at any time during the Session. It lasts for that Session only, and two Courts in a Session can't share one. Matches already played on that Court show the new Court name too, until the Session has Ended.
 _Avoid_: Court number, court label
 
+**Court levels**:
+The Skill levels a Session player needs to be picked onto a Court. Set by the Session host for that Session only; a Court that allows every Skill level is unrestricted. A Session player of another Skill level can still play on any other Court.
+_Avoid_: Court restriction, court skill, advanced court
+
 **Match**:
 Four Session players split into two Teams of two, playing on a Court. Active until Ended or Removed.
 _Avoid_: Game, rally
@@ -105,6 +109,10 @@ _Avoid_: Pair, side
 
 **Partner**:
 The other Session player on your Team.
+
+**Fixed partners**:
+Two Session players the Session host has set to play only together, always as one Team, for the rest of the Session. When one of them can't be picked, neither is. A Session player has at most one Fixed partner.
+_Avoid_: Pair, partner lock, buddy
 
 **Opponent**:
 A Session player on the other Team in your Match.
@@ -143,7 +151,7 @@ _Avoid_: Leaderboard, champions
 ## Queueing
 
 **Lineup**:
-The four Session players (already split into Teams) proposed by the app for an Idle Court. Lineups on different Courts never share a player.
+The four Session players (already split into Teams) proposed by the app for an Idle Court. Lineups on different Courts never share a player. A Lineup only holds Session players who fit its Court's Court levels, and keeps Fixed partners on one Team.
 _Avoid_: Suggestion, available players
 
 **Rehash**:
@@ -159,7 +167,7 @@ A hand-built pair of Teams (four Session players) waiting to be moved onto an Id
 _Avoid_: Manual match, waiting list
 
 **Up next**:
-The four Session players the app would put in a Lineup if a Court freed up now, picked from the free Session players (not in an Active match, not Sitting out, not in a Lineup); all of them when fewer than four are free. Players coming off court can still change who is picked, so Up next is a forecast, not a promise.
+The four Session players the app would put in a Lineup if a Court without Court levels freed up now (none is shown when every Court has Court levels), picked from the free Session players (not in an Active match, not Sitting out, not in a Lineup); all of them when fewer than four are free. Players coming off court can still change who is picked, so Up next is a forecast, not a promise.
 _Avoid_: Waiting list, wait order, next lineup, bench
 
 **Sitting out**:
@@ -177,7 +185,7 @@ The number of Rests a Session player has had back-to-back since they last played
 _Avoid_: Wait count, bench time
 
 **Spare players**:
-How many Session players there are beyond four per Court, not counting those Sitting out. With 2 or fewer Spare players, the same players keep playing together or play long Streaks, whatever the app picks.
+How many Session players there are beyond four per Court, not counting those Sitting out or whose Fixed partner is Sitting out. With 2 or fewer Spare players, the same players keep playing together or play long Streaks, whatever the app picks.
 _Avoid_: Bench, extras, leftovers, free players
 
 **Fairness window**:
