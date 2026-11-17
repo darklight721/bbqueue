@@ -429,6 +429,33 @@ test.describe("Move to court", () => {
     await expect(move(q, "Court 1 · Playing")).toHaveAccessibleDescription("Court in use");
   });
 
+  test("is disabled for an Advanced-only Court when the Queue holds an Intermediate, with the reason", async ({
+    page,
+  }) => {
+    const session = buildSession({
+      skills: { Eve: "advanced", Fay: "advanced", Gus: "advanced", Hal: "advanced" },
+    });
+    session.courts[1]!.levels = ["advanced"];
+    await openSeeded(page, session);
+    await expect(
+      court(page, 2).getByRole("list", { name: "Court levels" }).getByRole("listitem"),
+    ).toHaveText(["Advanced"]);
+    await addQueue(page);
+    const q = queue(page, 1);
+    await fill(page, q, ["Ivy", "Eve", "Jon", "Fay"]);
+
+    await expect(move(q, "Court 2 · Idle")).toBeDisabled();
+    await expect(move(q, "Court 2 · Idle")).toHaveAccessibleDescription("Ivy isn't Advanced");
+    await expect(q.getByText("Ivy isn't Advanced")).toBeVisible();
+
+    // With only Advanced players it can move there.
+    await q.getByRole("button", { name: "Clear Ivy" }).click();
+    await pick(page, q, "Team A", 1, "Gus");
+    await q.getByRole("button", { name: "Clear Jon" }).click();
+    await pick(page, q, "Team B", 1, "Hal");
+    await expect(move(q, "Court 2 · Idle")).toBeEnabled();
+  });
+
   test("another Court's Lineup only loses the queued player", async ({ page }) => {
     const names = [
       "Ann",

@@ -875,8 +875,8 @@ test.describe("Rehash when no one else can come in", () => {
 test.describe("Court names", () => {
   const named = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
   const pencil = (page: Page, name: string) =>
-    page.getByRole("button", { name: `Edit name of ${name}`, exact: true });
-  const sheet = (page: Page) => page.getByRole("dialog", { name: "Edit court name" });
+    page.getByRole("button", { name: `Edit ${name}`, exact: true });
+  const sheet = (page: Page) => page.getByRole("dialog", { name: "Edit court" });
   const field = (page: Page) => sheet(page).getByRole("textbox", { name: "Court name" });
   const cardNames = (page: Page) =>
     page
@@ -977,5 +977,222 @@ test.describe("Court names", () => {
     await court(page, 2).getByRole("button", { name: "Remove Court 2", exact: true }).click();
     await page.getByRole("button", { name: "Add court" }).click();
     await expect.poll(() => cardNames(page)).toEqual(["Court 1", "Court 3", "Court 4"]);
+  });
+});
+
+test.describe("Court levels", () => {
+  const ADVANCED = ["Ana", "Ben", "Cat", "Dan"];
+  const notice = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
+  const pencil = (page: Page, name: string) =>
+    page.getByRole("button", { name: `Edit ${name}`, exact: true });
+  const sheet = (page: Page) => page.getByRole("dialog", { name: "Edit court" });
+  const levelChips = (page: Page) => sheet(page).getByRole("group", { name: "Court levels" });
+  const chip = (page: Page, level: string) =>
+    levelChips(page).getByRole("checkbox", { name: level, exact: true });
+  const badges = (page: Page, number: number) =>
+    court(page, number).getByRole("list", { name: "Court levels" }).getByRole("listitem");
+  const playersRegion = (page: Page) => page.getByRole("region", { name: "Players" });
+
+  /** Ids are the names, so seeded Lineups can name players directly. */
+  async function openWith(
+    page: Page,
+    players: [name: string, skill: SkillLevel, sittingOut?: boolean][],
+    courts: Parameters<typeof makeCourt>[1][],
+  ) {
+    const session = makeSession({
+      startedAt: Date.now() - 60_000,
+      players: players.map(([name, skill, sittingOut = false]) =>
+        makeSessionPlayer({ id: name, name, skill, sittingOut }),
+      ),
+      courts: courts.map((overrides, i) => makeCourt(i + 1, overrides)),
+    });
+    await seedStorage(page, { session });
+    await page.goto(`/sessions/${session.id}`);
+    await expect(court(page, 1)).toBeVisible();
+    return session;
+  }
+
+  /** Untick every offered level but `keep`, and save. */
+  async function keepOnly(page: Page, name: string, keep: string) {
+    await pencil(page, name).click();
+    await expect(sheet(page)).toBeVisible();
+    for (const level of await levelChips(page).getByRole("checkbox").all()) {
+      const label = (await level.evaluate((input) => input.parentElement!.textContent))!.trim();
+      if ((await level.isChecked()) !== (label === keep)) {
+        await levelChips(page).getByText(label, { exact: true }).click();
+      }
+    }
+    await sheet(page).getByRole("button", { name: "Save" }).click();
+    await expect(sheet(page)).toBeHidden();
+  }
+
+  test("the host keeps a Court for Advanced players: badge and Lineup survive a reload", async ({
+    page,
+  }) => {
+    await openWith(
+      page,
+      [
+        ...ADVANCED.map((name) => [name, "advanced"] as [string, SkillLevel]),
+        ...["Eve", "Fay", "Gus", "Hal"].map(
+          (name) => [name, "intermediate"] as [string, SkillLevel],
+        ),
+      ],
+      [
+        {
+          lineup: {
+            teams: [
+              ["Ana", "Eve"],
+              ["Ben", "Fay"],
+            ],
+          },
+        },
+      ],
+    );
+    await expect(badges(page, 1)).toHaveCount(0);
+
+    await pencil(page, "Court 1").click();
+    await expect(chip(page, "Intermediate")).toBeChecked();
+    await expect(chip(page, "Advanced")).toBeChecked();
+    await expect(chip(page, "Beginner")).toHaveCount(0);
+    await levelChips(page).getByText("Intermediate", { exact: true }).click();
+    await expect(chip(page, "Intermediate")).not.toBeChecked();
+    await sheet(page).getByRole("button", { name: "Save" }).click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(notice(page, "Court updated")).toBeVisible();
+
+    const check = async () => {
+      await expect(badges(page, 1)).toHaveText(["Advanced"]);
+      await expect.poll(async () => playersOf(await lineupOf(court(page, 1)))).toEqual(ADVANCED);
+    };
+    await check();
+    expect((await storedSession(page)).courts[0]!.levels).toEqual(["advanced"]);
+    await page.reload();
+    await check();
+  });
+
+  test("a level fewer than 4 players have isn't offered; once chosen it stays after it drops to 3", async ({
+    page,
+  }) => {
+    await openWith(
+      page,
+      [
+        ...ADVANCED.map((name) => [name, "advanced"] as [string, SkillLevel]),
+        ...["Eve", "Fay", "Gus", "Hal", "Ivy"].map(
+          (name) => [name, "intermediate"] as [string, SkillLevel],
+        ),
+        ...["Jon", "Kim", "Lou"].map((name) => [name, "beginner"] as [string, SkillLevel]),
+      ],
+      [
+        {
+          lineup: {
+            teams: [
+              ["Eve", "Fay"],
+              ["Gus", "Hal"],
+            ],
+          },
+        },
+      ],
+    );
+    await pencil(page, "Court 1").click();
+    await expect(levelChips(page).getByRole("checkbox")).toHaveCount(2);
+    await expect(chip(page, "Beginner")).toHaveCount(0);
+    await sheet(page).getByRole("button", { name: "Close" }).click();
+
+    await keepOnly(page, "Court 1", "Advanced");
+    await expect.poll(async () => playersOf(await lineupOf(court(page, 1)))).toEqual(ADVANCED);
+
+    // Ana leaves: 3 Advanced players are left.
+    await playersRegion(page).getByRole("button", { name: "More for Ana", exact: true }).click();
+    await page.getByRole("dialog", { name: "Ana" }).getByRole("button", { name: "Remove" }).click();
+    await page
+      .getByRole("dialog", { name: "Remove Ana from this session?" })
+      .getByRole("button", { name: "Remove", exact: true })
+      .click();
+
+    await expect(court(page, 1).getByText("Waiting for Advanced players")).toBeVisible();
+    await pencil(page, "Court 1").click();
+    await expect(chip(page, "Advanced")).toBeChecked();
+    await expect(chip(page, "Beginner")).toHaveCount(0);
+  });
+
+  test("with fewer than four free Advanced players the Court waits for Advanced players", async ({
+    page,
+  }) => {
+    await openWith(
+      page,
+      [
+        ...["Ana", "Ben", "Cat"].map((name) => [name, "advanced"] as [string, SkillLevel]),
+        ...["Eve", "Fay", "Gus"].map((name) => [name, "intermediate"] as [string, SkillLevel]),
+        ["Hal", "intermediate", true],
+      ],
+      [
+        {
+          levels: ["advanced"],
+          lineup: null,
+        },
+      ],
+    );
+    // Hal coming back in makes the app pick: four Intermediates are free, but they don't fit.
+    await playersRegion(page).getByRole("button", { name: "Back in Hal", exact: true }).click();
+    await expect(
+      playersRegion(page).getByRole("button", { name: "Sit out Hal", exact: true }),
+    ).toBeVisible();
+    await expect(court(page, 1).getByText("Waiting for Advanced players")).toBeVisible();
+    await expect(court(page, 1).getByRole("list", { name: "Team A" })).toHaveCount(0);
+    await expect(court(page, 1).getByRole("button", { name: "Start match" })).toBeDisabled();
+  });
+
+  test("an Advanced-only Court gets its Lineup before an unrestricted Court with a lower number", async ({
+    page,
+  }) => {
+    // Three Advanced players are free and Dan is Sitting out: neither Court has a Lineup yet.
+    await openWith(
+      page,
+      [
+        ["Ana", "advanced"],
+        ["Ben", "advanced"],
+        ["Cat", "advanced"],
+        ["Dan", "advanced", true],
+      ],
+      [{}, { levels: ["advanced"] }],
+    );
+    await expect(court(page, 1).getByText("Waiting for players")).toBeVisible();
+    await expect(court(page, 2).getByText("Waiting for Advanced players")).toBeVisible();
+
+    await playersRegion(page).getByRole("button", { name: "Back in Dan", exact: true }).click();
+    await expect.poll(async () => playersOf(await lineupOf(court(page, 2)))).toEqual(ADVANCED);
+    await expect(court(page, 1).getByText("Waiting for players")).toBeVisible();
+  });
+
+  test("changing a player in the Advanced Court's Lineup to Intermediate re-picks that Lineup", async ({
+    page,
+  }) => {
+    await openWith(
+      page,
+      [
+        ...[...ADVANCED, "Eve"].map((name) => [name, "advanced"] as [string, SkillLevel]),
+        ...["Fay", "Gus", "Hal"].map((name) => [name, "intermediate"] as [string, SkillLevel]),
+      ],
+      [
+        {
+          levels: ["advanced"],
+          lineup: {
+            teams: [
+              ["Ana", "Ben"],
+              ["Cat", "Dan"],
+            ],
+          },
+        },
+      ],
+    );
+    await playersRegion(page).getByRole("button", { name: "More for Ana", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Ana" });
+    await menu.getByText("Intermediate", { exact: true }).click();
+    await menu.getByRole("button", { name: "Save" }).click();
+    await expect(menu).toBeHidden();
+
+    await expect
+      .poll(async () => playersOf(await lineupOf(court(page, 1))))
+      .toEqual(["Ben", "Cat", "Dan", "Eve"]);
   });
 });

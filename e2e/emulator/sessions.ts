@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import type { Club } from "../../src/domain/types.ts";
+import type { Club, ClubPlayer } from "../../src/domain/types.ts";
 import { court, openScoreDialog } from "../session-helpers.ts";
 import { seedSharedClub, signUp, uniqueId } from "./emulator.ts";
 
@@ -11,7 +11,7 @@ export async function twoPeople(
   page: Page,
   browser: Browser,
   baseURL: string | undefined,
-  options: { anaRole?: "organizer" | "player" } = {},
+  options: { anaRole?: "organizer" | "player"; morePlayers?: ClubPlayer[] } = {},
 ) {
   const roy = await signUp(page, "Roy Smith");
   const anaPage = await (await browser.newContext({ baseURL })).newPage();
@@ -36,6 +36,7 @@ export async function twoPeople(
       { id: "p-cat", name: "Cat", skill: "advanced" },
       { id: "p-dan", name: "Dan", skill: "intermediate" },
       { id: "p-eve", name: "Eve", skill: "beginner" },
+      ...(options.morePlayers ?? []),
     ],
   };
   await seedSharedClub(club);

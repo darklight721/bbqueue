@@ -65,6 +65,11 @@ export interface SessionPlayer {
   removed: boolean;
   /** Epoch ms. */
   joinedAt: number;
+  /**
+   * Their Fixed partner (ADR-0011), set on both players; absent when they have none. Never points
+   * at a removed player.
+   */
+  fixedPartnerId?: string;
 }
 
 export type Team = [playerId: string, playerId: string];
@@ -78,6 +83,11 @@ export interface Court {
   /** Hidden: the Court's place in the order. People see `name`. */
   number: number;
   name: string;
+  /**
+   * Court levels (ADR-0011): the Skill levels a Session player needs to be picked onto this Court,
+   * in `SKILL_LEVELS` order. Absent when the Court is unrestricted (every Skill level).
+   */
+  levels?: SkillLevel[];
   lineup: Lineup | null;
   activeMatchId: string | null;
 }

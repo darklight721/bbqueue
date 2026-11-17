@@ -1,5 +1,6 @@
-import type { Court, Queue, Session } from "../types.ts";
+import type { Court, Queue, Session, SkillLevel } from "../types.ts";
 import { makeId, type EngineContext } from "./context.ts";
+import { fitsCourt } from "./hardRules.ts";
 import { balanceOf, makeEnv, type Split } from "./select.ts";
 import { matchPlayerIds } from "./stats.ts";
 
@@ -104,9 +105,21 @@ export type MoveCheck =
       playerId: string;
       playerName: string;
       courtName: string;
+    }
+  | {
+      ok: false;
+      /** The Court has Court levels the player doesn't fit (ADR-0011). */
+      reason: "player-level";
+      playerId: string;
+      playerName: string;
+      levels: SkillLevel[];
     };
 
-/** Whether a Queue can be moved onto a Court right now, and why not. */
+/**
+ * Whether a Queue can be moved onto a Court right now, and why not. A Queue may split Fixed
+ * partners, but every player in it must fit the Court's levels (the first who doesn't, in Queue
+ * order, is the reason).
+ */
 export function canMoveQueue(session: Session, queue: Queue, court: Court): MoveCheck {
   if (court.activeMatchId !== null) return { ok: false, reason: "court-busy" };
   if (queueTeams(queue) === null) return { ok: false, reason: "queue-incomplete" };
@@ -126,6 +139,18 @@ export function canMoveQueue(session: Session, queue: Queue, court: Court): Move
       playerName: player?.name ?? "",
       courtName: match.courtName,
     };
+  }
+  for (const id of queuePlayerIds(queue)) {
+    const player = session.players.find((candidate) => candidate.id === id)!;
+    if (!fitsCourt(court, player.skill)) {
+      return {
+        ok: false,
+        reason: "player-level",
+        playerId: id,
+        playerName: player.name,
+        levels: court.levels ?? [],
+      };
+    }
   }
   return { ok: true };
 }

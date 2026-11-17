@@ -6,7 +6,9 @@ import type { Court, Match } from "../../../domain/types.ts";
 import { useSessionActions, useSessionView } from "../context.ts";
 import { TeamsView } from "../PlayerViews.tsx";
 import { teamNames } from "../teams.ts";
-import { CourtNameEdit } from "./CourtNameEdit.tsx";
+import { CourtEdit } from "./CourtEdit.tsx";
+import { CourtLevelBadges } from "./CourtLevelBadges.tsx";
+import { waitingText } from "./courtLevelsText.ts";
 import { MatchTimer } from "./MatchTimer.tsx";
 import { RehashBlockedSheet, type RehashBlock } from "./RehashBlockedSheet.tsx";
 import { RehashChoiceSheet } from "./RehashChoiceSheet.tsx";
@@ -41,7 +43,7 @@ function BusyCourt({ court, match }: { court: Court; match: Match }) {
           <h3 id={headingId} className="min-w-0 font-display text-3xl break-words uppercase">
             {court.name}
           </h3>
-          {readOnly ? null : <CourtNameEdit court={court} />}
+          {readOnly ? null : <CourtEdit court={court} />}
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-xs font-bold tracking-wider uppercase">
           <span className="size-2 animate-pulse rounded-full bg-volt" aria-hidden="true" />
@@ -54,6 +56,7 @@ function BusyCourt({ court, match }: { court: Court; match: Match }) {
             </span>
           ) : null}
         </span>
+        <CourtLevelBadges court={court} tone="busy" />
         <MatchTimer
           startedAt={match.startedAt}
           className="ml-auto font-display text-3xl font-bold"
@@ -154,11 +157,12 @@ function IdleCourt({ court }: { court: Court }) {
           <h3 id={headingId} className="min-w-0 font-display text-3xl break-words uppercase">
             {court.name}
           </h3>
-          {readOnly ? null : <CourtNameEdit court={court} />}
+          {readOnly ? null : <CourtEdit court={court} />}
         </div>
         <span className="rounded-full border-[1.5px] border-base-content/25 px-2.5 py-0.5 text-xs font-bold tracking-wider text-base-content/70 uppercase">
           Idle
         </span>
+        <CourtLevelBadges court={court} tone="idle" />
         {readOnly ? null : (
           <button
             type="button"
@@ -183,7 +187,7 @@ function IdleCourt({ court }: { court: Court }) {
         ) : (
           <div className="flex h-full min-h-28 flex-col items-center justify-center rounded-field border-[1.5px] border-dashed border-base-300 px-4 text-center">
             <p className="font-display text-xl text-base-content/70 uppercase">
-              Waiting for players
+              {waitingText(court.levels)}
             </p>
           </div>
         )}

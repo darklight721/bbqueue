@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { BackendError } from "../../../backend/backend.ts";
 import { saveClubs } from "../../../backend/clubs.ts";
 import { Modal } from "../../../components/Modal.tsx";
-import { setSkill } from "../../../domain/engine/index.ts";
+import { setFixedPartner, setSkill, type Result } from "../../../domain/engine/index.ts";
 import {
   SKILL_LABEL,
   SKILL_LEVELS,
@@ -12,11 +12,11 @@ import {
 import { getClubs, useClubs } from "../../../storage/store.ts";
 import { useSessionActions, useSessionView } from "../context.ts";
 import { messageForReason } from "../reasons.ts";
-import { playerStatus } from "./playerStatus.ts";
+import { activePlayersByName, fixedPartnerOf, playerStatus } from "./playerStatus.ts";
 
 /**
- * One Session player's menu: change their Skill level (and, if chosen, the Club player's too),
- * or remove them from the Session. Open while `player` is set.
+ * One Session player's menu: change their Skill level (and, if chosen, the Club player's too) and
+ * their Fixed partner, or remove them from the Session. Open while `player` is set.
  */
 export function PlayerMenuSheet({
   player,
@@ -28,8 +28,10 @@ export function PlayerMenuSheet({
   /** Ask to remove the player (the menu closes first). */
   onRemove: (player: SessionPlayer) => void;
 }) {
-  const { stats } = useSessionView();
-  const status = player ? playerStatus(player, stats.get(player.id)) : null;
+  const { stats, playerById } = useSessionView();
+  const status = player
+    ? playerStatus(player, stats.get(player.id), fixedPartnerOf(player, playerById))
+    : null;
   const played = player ? (stats.get(player.id)?.matchesPlayed ?? 0) : 0;
   return (
     <Modal
@@ -67,9 +69,11 @@ function PlayerMenu({
   onCancel: () => void;
   onRemove: () => void;
 }) {
-  const { session } = useSessionView();
+  const { session, playerById } = useSessionView();
   const actions = useSessionActions();
   const clubs = useClubs();
+  const currentPartner = fixedPartnerOf(player, playerById);
+  const [partnerId, setPartnerId] = useState<string>(currentPartner?.id ?? "");
   const club = session.clubId ? (clubs.find((c) => c.id === session.clubId) ?? null) : null;
   const onRoster =
     club !== null &&
@@ -83,8 +87,15 @@ function PlayerMenu({
   const clubBoxId = useId();
   const blockedId = useId();
 
+  const partnerChanged = partnerId !== (currentPartner?.id ?? "");
+
   function save() {
-    if (!actions.run((s, ctx) => setSkill(s, player.id, skill, ctx))) return;
+    const saved = actions.run((s, ctx): Result<string> => {
+      const skilled = setSkill(s, player.id, skill, ctx);
+      if (!skilled.ok || !partnerChanged) return skilled;
+      return setFixedPartner(skilled.session, player.id, partnerId || null, ctx);
+    });
+    if (!saved) return;
     onDone();
     if (club && onRoster && changed && alsoClub) updateClubPlayer(club.id, club.name);
   }
@@ -158,6 +169,13 @@ function PlayerMenu({
         <p className="text-sm text-base-content/70">Counts from the next lineup.</p>
       </fieldset>
 
+      <FixedPartnerPicker
+        player={player}
+        partnerId={partnerId}
+        currentPartner={currentPartner}
+        onChange={setPartnerId}
+      />
+
       <div className="flex flex-col gap-3">
         <button type="button" className="btn w-full btn-lg btn-primary" onClick={save}>
           Save
@@ -187,6 +205,71 @@ function PlayerMenu({
             On court. {messageForReason("player-in-active-match")}
           </p>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * "Fixed partner" (ADR-0011): the other Session players who haven't left, plus None. Notes which
+ * Fixed partners the choice would end before it is saved.
+ */
+function FixedPartnerPicker({
+  player,
+  partnerId,
+  currentPartner,
+  onChange,
+}: {
+  player: SessionPlayer;
+  partnerId: string;
+  currentPartner: SessionPlayer | null;
+  onChange: (partnerId: string) => void;
+}) {
+  const { session, playerById } = useSessionView();
+  const selectId = useId();
+  const notesId = useId();
+  const others = activePlayersByName(session.players).filter((other) => other.id !== player.id);
+  const chosen = partnerId ? (playerById.get(partnerId) ?? null) : null;
+  const chosenPartner = chosen ? fixedPartnerOf(chosen, playerById) : null;
+  const notes: string[] = [];
+  if (currentPartner && currentPartner.id !== partnerId) {
+    notes.push(`Ends ${player.name}'s Fixed partners with ${currentPartner.name}`);
+  }
+  if (chosen && chosenPartner && chosenPartner.id !== player.id) {
+    notes.push(`Ends ${chosen.name}'s Fixed partners with ${chosenPartner.name}`);
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <label
+        htmlFor={selectId}
+        className="text-xs font-bold tracking-[0.14em] text-base-content/60 uppercase"
+      >
+        Fixed partner
+      </label>
+      <select
+        id={selectId}
+        className="select select-lg w-full"
+        value={partnerId}
+        aria-describedby={notesId}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">None</option>
+        {others.map((other) => (
+          <option key={other.id} value={other.id}>
+            {other.name}
+          </option>
+        ))}
+      </select>
+      <div id={notesId} className="flex flex-col gap-1 text-sm text-base-content/70">
+        {notes.length > 0 ? (
+          notes.map((note) => (
+            <p key={note} className="font-semibold text-base-content">
+              {note}
+            </p>
+          ))
+        ) : (
+          <p>They only play together, as one team.</p>
+        )}
       </div>
     </div>
   );

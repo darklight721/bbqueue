@@ -1,11 +1,12 @@
 import type { Lineup, Session } from "../types.ts";
+import { isRestricted } from "./hardRules.ts";
 import {
+  availablePlayerIds,
   bestSplitOf,
   compareNumbers,
   fairSets,
-  freePlayerIds,
-  heldPlayerIds,
   makeEnv,
+  rankOf,
   restKey,
   restsTier,
   type Env,
@@ -31,25 +32,26 @@ export interface UpNext {
 }
 
 /**
- * Up next (see GLOSSARY): the four players the app would put in a Lineup if a Court freed up
- * now, picked from the free players not in a Lineup. Null until the Session's first Match has
- * started.
+ * Up next (see GLOSSARY): the four players the app would put in a Lineup if a Court without Court
+ * levels freed up now, picked from the free players not in a Lineup (a player whose Fixed partner
+ * can't be picked waits, so isn't one). Null until the Session's first Match has started, and when
+ * every Court has Court levels (ADR-0011).
  *
  * Ties are settled without randomness, so every device shows the same four for the same Session
  * and `now`.
  */
 export function upNext(session: Session, now: number): UpNext | null {
   if (session.matches.length === 0) return null;
+  if (session.courts.length > 0 && session.courts.every(isRestricted)) return null;
   const env = makeEnv(session, { now, rng: () => 0 });
-  const held = heldPlayerIds(session);
   // Roster order, as a Lineup sees its Candidates, so ties settle the way a Lineup's would.
-  const candidates = freePlayerIds(session).filter((id) => !held.has(id));
+  const candidates = availablePlayerIds(session);
   const lineup = candidates.length >= 4 ? bestSplitOf(fairSets(candidates, env), env) : null;
   const shown = lineup ? [...lineup.teams[0], ...lineup.teams[1]] : candidates;
 
   const joinedAt = new Map(session.players.map((player) => [player.id, player.joinedAt]));
-  const rankOf = (id: string) => {
-    const h = env.history.byPlayer.get(id)!;
+  const placeOf = (id: string) => {
+    const h = rankOf(env, id);
     return [restKey(env, id), -restsTier(env, id), h.recent, h.total, -h.wait, joinedAt.get(id)!];
   };
   const mostPlayed = Math.max(
@@ -60,7 +62,7 @@ export function upNext(session: Session, now: number): UpNext | null {
   );
   return {
     rows: [...shown]
-      .sort((a, b) => compareNumbers(rankOf(a), rankOf(b)))
+      .sort((a, b) => compareNumbers(placeOf(a), placeOf(b)))
       .map((playerId) => ({ playerId, reason: reasonFor(env, playerId, mostPlayed) })),
     lineup,
   };

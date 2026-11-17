@@ -1,3 +1,4 @@
+import { partnerMap } from "./hardRules.ts";
 import type { Session } from "../types.ts";
 
 /** What the Courts section tells the organiser when few players are Spare (see GLOSSARY: Spare players). */
@@ -15,22 +16,36 @@ export type SpareNotice = {
 };
 
 /**
- * Spare players: Session players not removed and not Sitting out, minus 4 × Courts (Idle or Busy).
- * Negative when there are fewer than 4 players per Court.
+ * Spare players: Session players not removed, not Sitting out and whose Fixed partner isn't Sitting
+ * out, minus 4 × Courts (Idle or Busy). Negative when there are fewer than 4 players per Court.
  */
 export function sparePlayers(session: Session): number {
-  return countPlayers(session) - 4 * session.courts.length;
+  return countPlaying(session) - 4 * session.courts.length;
 }
 
-/** Session players not removed and not Sitting out. */
+/**
+ * Session players not removed and not Sitting out. The Rests-in-a-row limit counts these (ADR-0009),
+ * a player waiting for their Fixed partner included.
+ */
 export function countPlayers(session: Session): number {
   return session.players.filter((player) => !player.removed && !player.sittingOut).length;
+}
+
+/** `countPlayers`, leaving out those whose Fixed partner is Sitting out (they wait). */
+export function countPlaying(session: Session): number {
+  const partners = partnerMap(session);
+  const byId = new Map(session.players.map((player) => [player.id, player]));
+  return session.players.filter((player) => {
+    if (player.removed || player.sittingOut) return false;
+    const partner = partners.get(player.id);
+    return partner === undefined || !byId.get(partner)!.sittingOut;
+  }).length;
 }
 
 export function spareNotice(session: Session): SpareNotice | null {
   const courts = session.courts.length;
   if (courts === 0) return null;
-  const players = countPlayers(session);
+  const players = countPlaying(session);
   const spare = players - 4 * courts;
   const limit = courts === 1 ? 1 : 2;
   if (spare < 0 || spare > limit) return null;

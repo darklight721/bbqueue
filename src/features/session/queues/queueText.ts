@@ -1,5 +1,6 @@
 import type { MoveCheck, QueueWarning } from "../../../domain/engine/index.ts";
 import type { Queue, SessionPlayer } from "../../../domain/types.ts";
+import { levelsText } from "../courts/courtLevelsText.ts";
 
 type Lookup = ReadonlyMap<string, SessionPlayer>;
 
@@ -36,5 +37,7 @@ export function moveBlockedReason(check: MoveCheck): string | null {
       return `${check.playerName} is on ${check.courtName}`;
     case "player-not-found":
       return "A player has left the session";
+    case "player-level":
+      return `${check.playerName} isn't ${levelsText(check.levels)}`;
   }
 }

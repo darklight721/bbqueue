@@ -16,6 +16,7 @@ import { PlayerMenuSheet } from "./PlayerMenuSheet.tsx";
 import { SectionHeader } from "../SectionHeader.tsx";
 import {
   activePlayersByName,
+  fixedPartnerOf,
   PLAYER_SORTS,
   playerStatus,
   playersSummary,
@@ -169,12 +170,13 @@ function LeftNotice() {
 
 function PlayerRow({ player, onMenu }: { player: SessionPlayer; onMenu: () => void }) {
   const view = useSessionView();
-  const { stats, readOnly } = view;
+  const { stats, readOnly, playerById } = view;
   const actions = useSessionActions();
   const account = useAccount();
   // Watching a Shared club's Session: the Player's own Session player gets requests, not actions.
   const isMine = isOwnWhileWatching(player, view, account);
-  const status = playerStatus(player, stats.get(player.id));
+  const partner = fixedPartnerOf(player, playerById);
+  const status = playerStatus(player, stats.get(player.id), partner);
   const onCourt = status.tone === "on-court";
 
   return (
@@ -200,6 +202,11 @@ function PlayerRow({ player, onMenu }: { player: SessionPlayer; onMenu: () => vo
           >
             {status.label}
           </span>
+          {partner ? (
+            <span className="rounded-full border-[1.5px] border-secondary/40 bg-secondary/10 px-2 py-px text-xs font-semibold wrap-anywhere text-base-content/80">
+              with {partner.name}
+            </span>
+          ) : null}
           {status.note ? (
             <span className="rounded-full border-[1.5px] border-dashed border-base-content/35 px-2 py-px text-xs font-semibold whitespace-nowrap text-base-content/75">
               {status.note}

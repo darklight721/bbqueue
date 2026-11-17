@@ -400,8 +400,8 @@ test.describe("Jump bar", () => {
 
 test.describe("Court names in History", () => {
   const renameCourt = async (page: Page, from: string, to: string) => {
-    await page.getByRole("button", { name: `Edit name of ${from}`, exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "Edit court name" });
+    await page.getByRole("button", { name: `Edit ${from}`, exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Edit court" });
     await sheet.getByRole("textbox", { name: "Court name" }).fill(to);
     await sheet.getByRole("button", { name: "Save" }).click();
     await expect(sheet).toBeHidden();

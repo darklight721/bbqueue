@@ -4,7 +4,7 @@ import { blurOnEnter } from "../../../components/keyboard.ts";
 import { Modal } from "../../../components/Modal.tsx";
 import { useSessionView } from "../context.ts";
 import { SessionPlayerChip } from "../PlayerViews.tsx";
-import { activePlayersByName, playerStatus } from "../players/playerStatus.ts";
+import { activePlayersByName, fixedPartnerOf, playerStatus } from "../players/playerStatus.ts";
 import { STATUS_TONE_CLASS } from "../players/statusTone.ts";
 
 export interface PlayerPickerProps {
@@ -40,7 +40,7 @@ function PickerBody({
   onClose,
   focusRef,
 }: PlayerPickerProps & { focusRef: RefObject<HTMLDivElement | null> }) {
-  const { session, stats } = useSessionView();
+  const { session, stats, playerById } = useSessionView();
   const [filter, setFilter] = useState("");
   const filterId = useId();
 
@@ -78,7 +78,11 @@ function PickerBody({
       ) : (
         <ul aria-label="Players" className="-mx-2 max-h-[55dvh] overflow-y-auto overscroll-contain">
           {shown.map((player) => {
-            const status = playerStatus(player, stats.get(player.id));
+            const status = playerStatus(
+              player,
+              stats.get(player.id),
+              fixedPartnerOf(player, playerById),
+            );
             const statusId = `${filterId}-${player.id}`;
             return (
               <li key={player.id}>

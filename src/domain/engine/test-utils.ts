@@ -1,7 +1,7 @@
 import type { Match, PointSystem, Session, SessionPlayer, SkillLevel, Team } from "../types.ts";
 import { createRng } from "./rng.ts";
 import type { EngineContext } from "./context.ts";
-import { lineupPlayerIds } from "./select.ts";
+import { candidatesFor, lineupPlayerIds } from "./select.ts";
 import { matchPlayerIds } from "./stats.ts";
 
 export const MIN = 60_000;
@@ -148,19 +148,34 @@ export function violations(session: Session): string[] {
     for (const id of ids) {
       const p = byId.get(id);
       if (!p || p.removed || p.sittingOut) problems.push(`${id} unavailable but in a lineup`);
+      if (p && court.levels && !court.levels.includes(p.skill)) {
+        problems.push(`${id} doesn't fit the levels of court ${court.number}`);
+      }
+      const mate = p?.fixedPartnerId;
+      if (mate !== undefined) {
+        const team = court.lineup.teams.find((t) => t.includes(id))!;
+        if (!team.includes(mate)) problems.push(`${id} apart from Fixed partner ${mate}`);
+      }
       if (activeIds.has(id)) problems.push(`${id} in a lineup and an active match`);
       if (held.has(id)) problems.push(`${id} in two lineups`);
       held.add(id);
     }
   }
-  // Fill completeness: no Idle Court may lack a Lineup while 4+ Free players are unheld.
-  const busy = new Set(activeIds.keys());
-  const unheldFree = session.players.filter(
-    (p) => !p.removed && !p.sittingOut && !busy.has(p.id) && !held.has(p.id),
-  ).length;
-  const emptyIdle = session.courts.filter((c) => c.activeMatchId === null && !c.lineup).length;
-  if (emptyIdle > 0 && unheldFree >= 4) {
-    problems.push(`${emptyIdle} idle court(s) empty while ${unheldFree} free players are unheld`);
+  // Fill completeness: no Idle Court may lack a Lineup while it has 4+ Candidates (Free, unheld,
+  // fitting its Court levels, with their Fixed partner).
+  for (const court of session.courts) {
+    if (court.activeMatchId !== null || court.lineup) continue;
+    const candidates = candidatesFor(session, court.id).length;
+    if (candidates >= 4) {
+      problems.push(`idle court ${court.number} empty while ${candidates} candidates are unheld`);
+    }
+  }
+  for (const p of session.players) {
+    if (p.fixedPartnerId === undefined) continue;
+    const mate = byId.get(p.fixedPartnerId);
+    if (!mate || mate.fixedPartnerId !== p.id || mate.removed || p.removed) {
+      problems.push(`${p.id} has a broken Fixed partner link`);
+    }
   }
   const numbersOfCourts = session.courts.map((c) => c.number);
   if (new Set(numbersOfCourts).size !== numbersOfCourts.length)

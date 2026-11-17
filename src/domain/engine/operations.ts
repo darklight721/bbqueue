@@ -17,11 +17,13 @@ import {
   validateCourtName,
 } from "../validation.ts";
 import { makeId, type EngineContext } from "./context.ts";
+import { normalizeLevels } from "./hardRules.ts";
 import {
   fillLineups,
   releasePlayers,
   rehashLineup,
   setLineup,
+  settleLineups,
   swapLineup,
   updateCourt,
 } from "./lineups.ts";
@@ -248,7 +250,8 @@ export type MoveQueueReason =
   | "court-busy"
   | "queue-incomplete"
   | "player-not-found"
-  | "player-on-court";
+  | "player-on-court"
+  | "player-level";
 
 /** Start a Queue's hand-built Teams on an Idle Court, overriding that Court's Lineup. */
 export function moveQueueToCourt(
@@ -430,6 +433,33 @@ export function renameCourt(
   });
 }
 
+/**
+ * Set a Court's Court levels (ADR-0011): the Skill levels a Session player needs to be picked onto
+ * it. Every Skill level makes it unrestricted (stored as absent). Its Lineup is re-picked if it no
+ * longer fits; an Active match keeps playing. For the Session only.
+ */
+export function setCourtLevels(
+  session: Session,
+  courtId: string,
+  levels: readonly SkillLevel[],
+  ctx: EngineContext,
+): Result<"court-not-found" | "levels-required"> {
+  const court = session.courts.find((candidate) => candidate.id === courtId);
+  if (!court) return fail("court-not-found");
+  const kept = normalizeLevels(levels);
+  if (kept !== undefined && kept.length === 0) return fail("levels-required");
+  const same =
+    kept === undefined
+      ? court.levels === undefined
+      : court.levels !== undefined && kept.join() === court.levels.join();
+  if (same) return ok(session);
+  const changed = updateCourt(session, courtId, (c) => {
+    const { levels: _old, ...rest } = c;
+    return kept === undefined ? rest : { ...rest, levels: kept };
+  });
+  return ok(fillLineups(settleLineups(changed, ctx), ctx));
+}
+
 // --------------------------------------------------------------------- players
 
 export function addPlayer(
@@ -504,12 +534,18 @@ export function removePlayer(
   playerId: string,
   ctx: EngineContext,
 ): Result<"player-not-found" | "player-in-active-match"> {
-  if (!findPlayer(session, playerId)) return fail("player-not-found");
+  const leaving = findPlayer(session, playerId);
+  if (!leaving) return fail("player-not-found");
   if (busyPlayerIds(session).has(playerId)) return fail("player-in-active-match");
+  // Removing one of two Fixed partners ends the Fixed partners; the other stays (ADR-0011).
   const marked: Session = {
     ...session,
     players: session.players.map((player) =>
-      player.id === playerId ? { ...player, removed: true } : player,
+      player.id === playerId
+        ? withoutPartner({ ...player, removed: true })
+        : player.fixedPartnerId === playerId
+          ? withoutPartner(player)
+          : player,
     ),
   };
   const released = releasePlayers(clearPlayerFromQueues(marked, playerId), [playerId], ctx);
@@ -547,21 +583,60 @@ export function setSittingOut(
 
 /**
  * Change a Session player's Skill level. It counts from the next Lineup the app picks: Lineups
- * already shown, Queues and Active matches stay as they are.
+ * already shown, Queues and Active matches stay as they are, except a Lineup on a Court whose
+ * Court levels the player no longer fits, which is re-picked (ADR-0011).
  */
 export function setSkill(
   session: Session,
   playerId: string,
   skill: SkillLevel,
-  _ctx: EngineContext,
+  ctx: EngineContext,
 ): Result<"player-not-found"> {
   const player = findPlayer(session, playerId);
   if (!player) return fail("player-not-found");
   if (player.skill === skill) return ok(session);
-  return ok({
+  const changed: Session = {
     ...session,
     players: session.players.map((p) => (p.id === playerId ? { ...p, skill } : p)),
+  };
+  if (!session.courts.some((court) => court.levels !== undefined)) return ok(changed);
+  return ok(fillLineups(settleLineups(changed, ctx), ctx));
+}
+
+function withoutPartner(player: SessionPlayer): SessionPlayer {
+  if (player.fixedPartnerId === undefined) return player;
+  const { fixedPartnerId: _old, ...rest } = player;
+  return rest;
+}
+
+/**
+ * Make two Session players Fixed partners (ADR-0011), or (`partnerId` null) end the player's. Both
+ * sides are set, and any earlier Fixed partners of either end. Every Lineup that holds only one of
+ * two Fixed partners is re-picked as if that player had been released; Active matches and Queues
+ * are left alone. For the Session only.
+ */
+export function setFixedPartner(
+  session: Session,
+  playerId: string,
+  partnerId: string | null,
+  ctx: EngineContext,
+): Result<"player-not-found" | "same-player"> {
+  const player = findPlayer(session, playerId);
+  if (!player) return fail("player-not-found");
+  if (partnerId === playerId) return fail("same-player");
+  if (partnerId !== null && !findPlayer(session, partnerId)) return fail("player-not-found");
+  if ((player.fixedPartnerId ?? null) === partnerId) return ok(session);
+  const ending = new Set([playerId, ...(partnerId === null ? [] : [partnerId])]);
+  const players = session.players.map((p) => {
+    if (p.id === playerId) {
+      return partnerId === null ? withoutPartner(p) : { ...p, fixedPartnerId: partnerId };
+    }
+    if (p.id === partnerId) return { ...p, fixedPartnerId: playerId };
+    // Their earlier Fixed partners are on their own again.
+    if (p.fixedPartnerId !== undefined && ending.has(p.fixedPartnerId)) return withoutPartner(p);
+    return p;
   });
+  return ok(fillLineups(settleLineups({ ...session, players }, ctx), ctx));
 }
 
 // ---------------------------------------------------------------- point system

@@ -1,9 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { Session } from "../src/domain/types.ts";
+import type { Match, Session, Team } from "../src/domain/types.ts";
 import {
   makeClub,
   makeClubPlayer,
+  makeCourt,
   makeMidMatchSession,
+  makeSession,
+  makeSessionPlayer,
   readStoredData,
   seedStorage,
 } from "./fixtures.ts";
@@ -767,5 +770,161 @@ test.describe("Players sort", () => {
 
     await page.reload();
     await expect(playersRegion(page).getByRole("radio", { name: "Plays" })).toBeChecked();
+  });
+});
+
+test.describe("Fixed partners", () => {
+  const partnerPicker = (menu: Locator) => menu.getByRole("combobox", { name: "Fixed partner" });
+  const upNext = (page: Page) => page.getByRole("region", { name: "Up next", exact: true });
+
+  /**
+   * Ids are the names. Ana and Ben are Fixed partners; Court 1's Lineup is `lineup`; one Match
+   * has already ended (so Up next shows).
+   */
+  async function openPartners(page: Page, names: string[], lineup: [Team, Team] | null) {
+    const ended: Match = {
+      id: "m-earlier",
+      number: 1,
+      courtNumber: 1,
+      courtId: "court-one",
+      courtName: "Court 1",
+      teams: [
+        ["Cat", "Dan"],
+        ["Eve", "Fay"],
+      ],
+      freeAtStart: [],
+      startedAt: Date.now() - 30 * 60_000,
+      target: 21,
+      endedAt: Date.now() - 20 * 60_000,
+      score: null,
+      status: "ended",
+    };
+    const session = makeSession({
+      startedAt: Date.now() - 40 * 60_000,
+      players: names.map((name) =>
+        makeSessionPlayer({
+          id: name,
+          name,
+          ...(name === "Ana" ? { fixedPartnerId: "Ben" } : {}),
+          ...(name === "Ben" ? { fixedPartnerId: "Ana" } : {}),
+        }),
+      ),
+      courts: [makeCourt(1, { id: "court-one", lineup: lineup ? { teams: lineup } : null })],
+      matches: [ended],
+    });
+    await openSeeded(page, session);
+  }
+
+  async function teamWith(page: Page, name: string): Promise<string[] | null> {
+    for (const number of [1, 2]) {
+      const lineup = await lineupOf(court(page, number));
+      if (lineup.a.includes(name)) return lineup.a;
+      if (lineup.b.includes(name)) return lineup.b;
+    }
+    return null;
+  }
+
+  test("the host makes Ana and Ben Fixed partners: both rows say so and they share a Team, after a reload too", async ({
+    page,
+  }) => {
+    // Ana and Ben start on different Courts.
+    await openSeeded(
+      page,
+      makeSession({
+        startedAt: Date.now() - 60_000,
+        players: ["Ana", "Ben", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal"].map((name) =>
+          makeSessionPlayer({ id: name, name }),
+        ),
+        courts: [
+          makeCourt(1, {
+            lineup: {
+              teams: [
+                ["Ana", "Cat"],
+                ["Dan", "Eve"],
+              ],
+            },
+          }),
+          makeCourt(2, {
+            lineup: {
+              teams: [
+                ["Ben", "Fay"],
+                ["Gus", "Hal"],
+              ],
+            },
+          }),
+        ],
+      }),
+    );
+    expect((await teamWith(page, "Ana"))?.sort()).toEqual(["Ana", "Cat"]);
+    const menu = await openMenu(page, "Ana");
+    await expect(partnerPicker(menu)).toHaveValue("");
+    await partnerPicker(menu).selectOption({ label: "Ben" });
+    await menu.getByRole("button", { name: "Save" }).click();
+    await expect(menu).toBeHidden();
+
+    const check = async () => {
+      await expect(row(page, "Ana").getByText("with Ben", { exact: true })).toBeVisible();
+      await expect(row(page, "Ben").getByText("with Ana", { exact: true })).toBeVisible();
+      await expect.poll(async () => (await teamWith(page, "Ana"))?.sort()).toEqual(["Ana", "Ben"]);
+    };
+    await check();
+    await page.reload();
+    await check();
+  });
+
+  test("while Ana sits out Ben waits for her, in no Lineup and not in Up next; back in, both can be picked", async ({
+    page,
+  }) => {
+    await openPartners(
+      page,
+      ["Ana", "Ben", "Cat", "Dan", "Eve", "Fay"],
+      [
+        ["Ana", "Ben"],
+        ["Cat", "Dan"],
+      ],
+    );
+
+    await row(page, "Ana").getByRole("button", { name: "Sit out Ana" }).click();
+    await expect(row(page, "Ben").getByText("Waiting for Ana", { exact: true })).toBeVisible();
+    await expect
+      .poll(async () => playersOf(await lineupOf(court(page, 1))))
+      .toEqual(["Cat", "Dan", "Eve", "Fay"]);
+    await expect(upNext(page).getByText("Everyone’s on court or in a Lineup.")).toBeVisible();
+    await expect(upNext(page).getByText("Ben")).toHaveCount(0);
+
+    await row(page, "Ana").getByRole("button", { name: "Back in Ana" }).click();
+    await expect(row(page, "Ben").getByText("Free", { exact: true })).toBeVisible();
+    const rows = upNext(page).getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: "Ana" })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "Ben" })).toHaveCount(1);
+  });
+
+  test("picking Cat for Ben notes it ends Ben's Fixed partners with Ana; after saving Ana has none", async ({
+    page,
+  }) => {
+    await openPartners(
+      page,
+      ["Ana", "Ben", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal"],
+      [
+        ["Ana", "Ben"],
+        ["Cat", "Dan"],
+      ],
+    );
+    const menu = await openMenu(page, "Ben");
+    await expect(partnerPicker(menu)).toHaveValue("Ana");
+    await expect(menu.getByText(/^Ends /)).toHaveCount(0);
+    await partnerPicker(menu).selectOption({ label: "Cat" });
+    await expect(
+      menu.getByText("Ends Ben's Fixed partners with Ana", { exact: true }),
+    ).toBeVisible();
+    await menu.getByRole("button", { name: "Save" }).click();
+    await expect(menu).toBeHidden();
+
+    await expect(row(page, "Ben").getByText("with Cat", { exact: true })).toBeVisible();
+    await expect(row(page, "Cat").getByText("with Ben", { exact: true })).toBeVisible();
+    await expect(row(page, "Ana").getByText(/^with /)).toHaveCount(0);
+    const stored = await storedSession(page);
+    expect(stored.players.find((p) => p.id === "Ana")!.fixedPartnerId).toBeUndefined();
   });
 });

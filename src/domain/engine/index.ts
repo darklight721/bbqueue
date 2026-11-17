@@ -20,6 +20,8 @@ export {
   removeMatch,
   removePlayer,
   renameCourt,
+  setCourtLevels,
+  setFixedPartner,
   setPointSystem,
   setSkill,
   setSittingOut,
@@ -53,6 +55,14 @@ export type {
   TimeLeftSuggestionInput,
 } from "./scoring.ts";
 export { upNext } from "./upNext.ts";
+export {
+  MIN_PLAYERS_PER_LEVEL,
+  isRestricted,
+  levelsToSave,
+  normalizeLevels,
+  offeredLevels,
+  partnerMap,
+} from "./hardRules.ts";
 export type { UpNext, UpNextReason, UpNextRow } from "./upNext.ts";
 export { toEndedSession } from "./endedSession.ts";
 export { buildSummary, rankStandings } from "./summary.ts";

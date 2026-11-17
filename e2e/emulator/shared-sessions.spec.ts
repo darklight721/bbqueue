@@ -99,16 +99,73 @@ test.describe("Shared active session between two people", () => {
     await startSession(page, club);
     await watchFromHome(anaPage);
     await expect(court(anaPage, 1)).toBeVisible();
-    await expect(anaPage.getByRole("button", { name: /^Edit name of/ })).toHaveCount(0);
+    await expect(anaPage.getByRole("button", { name: /^Edit Court/ })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Edit name of Court 1", exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "Edit court name" });
+    await page.getByRole("button", { name: "Edit Court 1", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Edit court" });
     await sheet.getByRole("textbox", { name: "Court name" }).fill("Hall B");
     await sheet.getByRole("button", { name: "Save" }).click();
     await expect(sheet).toBeHidden();
 
     await expect(anaPage.getByRole("region", { name: "Hall B", exact: true })).toBeVisible();
     await expect(court(anaPage, 1)).toHaveCount(0);
+
+    await anaPage.context().close();
+  });
+
+  test("the Player sees the host's Court levels and Fixed partners, and can change neither", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    // Four Advanced (Cat and three more) and four Intermediate (Roy, Dan and two more): both
+    // levels can be chosen for a Court.
+    const more = (names: string[], skill: "advanced" | "intermediate") =>
+      names.map((name) => ({ id: `p-${name.toLowerCase()}`, name, skill }));
+    const { club, anaPage } = await twoPeople(page, browser, baseURL, {
+      morePlayers: [
+        ...more(["Fay", "Gus", "Hal"], "advanced"),
+        ...more(["Ivy", "Jo"], "intermediate"),
+      ],
+    });
+    await startSession(page, club);
+    await watchFromHome(anaPage);
+
+    // Roy keeps Court 1 for Advanced players.
+    await page.getByRole("button", { name: "Edit Court 1", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Edit court" });
+    const levels = sheet.getByRole("group", { name: "Court levels" });
+    await expect(levels.getByRole("checkbox", { name: "Advanced", exact: true })).toBeChecked();
+    await levels.getByText("Intermediate", { exact: true }).click();
+    await expect(
+      levels.getByRole("checkbox", { name: "Intermediate", exact: true }),
+    ).not.toBeChecked();
+    await sheet.getByRole("button", { name: "Save" }).click();
+    await expect(sheet).toBeHidden();
+
+    // Roy makes Dan and Eve Fixed partners.
+    const players = page.getByRole("region", { name: "Players" });
+    await players.getByRole("button", { name: "More for Dan", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Dan", exact: true });
+    await menu.getByRole("combobox", { name: "Fixed partner" }).selectOption({ label: "Eve" });
+    await menu.getByRole("button", { name: "Save" }).click();
+    await expect(menu).toBeHidden();
+
+    const anaPlayers = anaPage.getByRole("region", { name: "Players" });
+    await expect(
+      court(anaPage, 1).getByRole("list", { name: "Court levels" }).getByRole("listitem"),
+    ).toHaveText(["Advanced"]);
+    await expect(
+      anaPlayers.getByRole("listitem").filter({ hasText: "Dan" }).getByText("with Eve"),
+    ).toBeVisible();
+    await expect(
+      anaPlayers.getByRole("listitem").filter({ hasText: "Eve" }).getByText("with Dan"),
+    ).toBeVisible();
+    // Neither the Court levels chips (behind the pencil) nor the Fixed partner picker (behind a
+    // player's menu) is there for the Player.
+    await expect(anaPage.getByRole("button", { name: /^Edit Court/ })).toHaveCount(0);
+    await expect(anaPage.getByRole("button", { name: /^More for / })).toHaveCount(0);
+    await expect(anaPage.getByRole("combobox", { name: "Fixed partner" })).toHaveCount(0);
 
     await anaPage.context().close();
   });

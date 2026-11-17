@@ -10,10 +10,14 @@ export interface PlayerStatusView {
   note: string | null;
 }
 
-/** "On Court 1", "In lineup · Court 2", "Sitting out", "Free". */
+/**
+ * "On Court 1", "In lineup · Court 2", "Sitting out", "Free", or "Waiting for Ana" while their
+ * Fixed partner (`partner`) is Sitting out (ADR-0011: they can't be picked without them).
+ */
 export function playerStatus(
   player: SessionPlayer,
   stats: PlayerStats | undefined,
+  partner?: SessionPlayer | null,
 ): PlayerStatusView {
   const court = stats?.courtName ?? null;
   switch (stats?.status) {
@@ -32,8 +36,20 @@ export function playerStatus(
     case "sitting-out":
       return { label: "Sitting out", tone: "sitting-out", note: null };
     default:
+      if (partner?.sittingOut && !partner.removed) {
+        return { label: `Waiting for ${partner.name}`, tone: "free", note: null };
+      }
       return { label: "Free", tone: "free", note: null };
   }
+}
+
+/** A Session player's Fixed partner, if they have one who hasn't left. */
+export function fixedPartnerOf(
+  player: SessionPlayer,
+  playerById: ReadonlyMap<string, SessionPlayer>,
+): SessionPlayer | null {
+  const partner = player.fixedPartnerId ? playerById.get(player.fixedPartnerId) : undefined;
+  return partner && !partner.removed && partner.fixedPartnerId === player.id ? partner : null;
 }
 
 /** Non-removed players, alphabetical (case- and accent-insensitive). */

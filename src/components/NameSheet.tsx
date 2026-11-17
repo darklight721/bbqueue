@@ -1,4 +1,4 @@
-import { useId, type Ref } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "./Modal.tsx";
 
@@ -7,6 +7,7 @@ import { Modal } from "./Modal.tsx";
  * The title takes focus on open, so the iOS keyboard (which would cover the sheet) waits for a tap
  * on the field. ×, Escape and the backdrop close
  * it without saving, except while saving. The caller checks the name and does the saving.
+ * `children` go between the field and Save (more settings saved with the name).
  */
 export function NameSheet({
   open,
@@ -21,6 +22,7 @@ export function NameSheet({
   onChange,
   onSave,
   onClose,
+  children,
 }: {
   open: boolean;
   title: string;
@@ -36,6 +38,7 @@ export function NameSheet({
   onChange: (value: string) => void;
   onSave: () => void;
   onClose: () => void;
+  children?: ReactNode;
 }) {
   // On the body, out of the court card that opens it: the sheet would take the card's off-white
   // text otherwise.
@@ -60,7 +63,9 @@ export function NameSheet({
         failure={failure}
         onChange={onChange}
         onSave={onSave}
-      />
+      >
+        {children}
+      </NameForm>
     </Modal>,
     document.body,
   );
@@ -76,6 +81,7 @@ function NameForm({
   failure,
   onChange,
   onSave,
+  children,
 }: {
   inputRef: Ref<HTMLInputElement>;
   label: string;
@@ -86,6 +92,7 @@ function NameForm({
   failure: string | null;
   onChange: (value: string) => void;
   onSave: () => void;
+  children?: ReactNode;
 }) {
   const inputId = useId();
   const messageId = useId();
@@ -123,6 +130,7 @@ function NameForm({
         {/* Always mounted, so screen readers announce a failure when its text appears. */}
         <p role="alert">{error ? null : failure}</p>
       </div>
+      {children}
 
       <button
         type="submit"

@@ -36,8 +36,11 @@ export function QueueCard({ queue, number }: { queue: Queue; number: number }) {
 
   const courts = [...session.courts].sort((a, b) => a.number - b.number);
   const checks = courts.map((court) => ({ court, check: canMoveQueue(session, queue, court) }));
-  // A problem with the Queue itself (not a busy Court) is shown once for all Courts.
-  const queueProblem = checks.find(({ check }) => !check.ok && check.reason !== "court-busy");
+  // A problem with the Queue itself (not a busy Court, nor one Court's levels) is shown once for
+  // all Courts.
+  const queueProblem = checks.find(
+    ({ check }) => !check.ok && check.reason !== "court-busy" && check.reason !== "player-level",
+  );
   const queueReason = queueProblem ? moveBlockedReason(queueProblem.check) : null;
 
   function setSlot(ref: SlotRef, playerId: string | null) {
@@ -112,6 +115,12 @@ export function QueueCard({ queue, number }: { queue: Queue; number: number }) {
             {checks.map(({ court, check }) => {
               const busy = court.activeMatchId !== null;
               const hintId = `${moveCaptionId}-${court.id}`;
+              // Shown under this Court's button: busy, or the Queue doesn't fit its Court levels.
+              const courtHint = busy
+                ? moveBlockedReason({ ok: false, reason: "court-busy" })
+                : !check.ok && check.reason === "player-level"
+                  ? moveBlockedReason(check)
+                  : null;
               return (
                 <div key={court.id} className="flex flex-col gap-0.5">
                   <button
@@ -119,7 +128,13 @@ export function QueueCard({ queue, number }: { queue: Queue; number: number }) {
                     className={`btn h-auto min-h-10 w-full py-2 wrap-anywhere ${check.ok ? "btn-primary" : "btn-outline border-base-300"}`}
                     disabled={!check.ok}
                     aria-describedby={
-                      check.ok ? undefined : busy ? hintId : queueReason ? queueReasonId : undefined
+                      check.ok
+                        ? undefined
+                        : courtHint
+                          ? hintId
+                          : queueReason
+                            ? queueReasonId
+                            : undefined
                     }
                     onClick={() => {
                       const moved = actions.run((s, ctx) =>
@@ -130,9 +145,9 @@ export function QueueCard({ queue, number }: { queue: Queue; number: number }) {
                   >
                     {court.name} · {busy ? "Playing" : "Idle"}
                   </button>
-                  {busy ? (
+                  {courtHint ? (
                     <span id={hintId} className="text-center text-xs text-base-content/60">
-                      {moveBlockedReason({ ok: false, reason: "court-busy" })}
+                      {courtHint}
                     </span>
                   ) : null}
                 </div>

@@ -1,20 +1,21 @@
-import type { Session } from "../types.ts";
+import type { Court, Session, SkillLevel } from "../types.ts";
 import type { EngineContext } from "./context.ts";
-import { setLineup } from "./lineups.ts";
+import { fitsCourt } from "./hardRules.ts";
+import { fillLineups, fillOrder, setLineup } from "./lineups.ts";
 import { randomInt, shuffle } from "./rng.ts";
 import {
+  availablePlayerIds,
   balanceOf,
   compareNumbers,
   domOf,
   fairnessTerms,
-  heldPlayerIds,
-  freePlayerIds,
   isAllowed,
   makeEnv,
   mixOf,
   partnerRepeats,
-  pickLineup,
   restCut,
+  restKey,
+  restsTier,
   teamKey,
   lineupPlayerIds,
   type Env,
@@ -29,6 +30,8 @@ const RESTARTS = 5;
 const MAX_REJECTED = 2000;
 
 type Cost = [
+  rest: number,
+  negRestsTier: number,
   unbalancedCourts: number,
   mixing: number,
   recent: number,
@@ -56,6 +59,8 @@ function costOf(
   courts: number,
   previousTeams: ReadonlySet<string>,
 ): Cost {
+  let rest = 0;
+  let tiers = 0;
   let unbalanced = 0;
   let mixing = 0;
   let repeats = 0;
@@ -69,38 +74,88 @@ function costOf(
     repeats += partnerRepeats(env, teams);
     for (const team of teams) if (previousTeams.has(teamKey(team))) unchanged += 1;
   }
-  const [recent, total, negWait] = fairnessTerms(env, order.slice(0, courts * 4));
-  return [unbalanced, mixing, recent, total, negWait, repeats, balance, unchanged];
+  const active = order.slice(0, courts * 4);
+  for (const id of active) {
+    rest += restKey(env, id);
+    tiers -= restsTier(env, id);
+  }
+  const [recent, total, negWait] = fairnessTerms(env, active);
+  return [rest, tiers, unbalanced, mixing, recent, total, negWait, repeats, balance, unchanged];
 }
 
 /**
  * Rehash all: release every Idle Court's Lineup and pick fresh ones together.
  *
- * The 4k places are filled by the usual steps (Rest, then Rests in a row): everybody in a
- * better group is in, and the rest come from the field. The search may swap field players in
- * and out, but only to arrangements where everyone owed a place before a chosen player is
- * chosen too; the better-grouped players ("inn") never leave. Among those it searches (seeded,
- * bounded) for the grouping and splits with the lowest cost: unbalanced Courts, Mixing, exact
- * Fairness counts, Wait, partner repeats and total imbalance. "Different" means a different
- * set of Teams, regardless of which Court they are on.
+ * The Courts that get a Lineup, and the order they are filled in, are those the usual fill gives
+ * (restricted Courts first, ADR-0011). Their 4k places are filled by the usual steps (Rest, then
+ * Rests in a row): everybody in a better group is in, and the rest come from the field. The search
+ * may swap field players in and out, but only to arrangements where everyone owed a place before a
+ * chosen player is chosen too; the better-grouped players ("inn") never leave. Among those it
+ * searches (seeded, bounded) for the grouping and splits with the lowest cost: unbalanced Courts,
+ * Mixing, exact Fairness counts, Wait, partner repeats and total imbalance. "Different" means a
+ * different set of Teams, regardless of which Court they are on.
+ *
+ * Hard rules hold in every arrangement it considers: each Court's players fit its Court levels,
+ * and Fixed partners are one Team (they move as a whole Team). When Fixed partners make the usual
+ * steps impossible to meet, only the hard rules hold, and Rest and Rests in a row lead the cost.
  */
 export function rehashAllLineups(session: Session, ctx: EngineContext): Session {
   const idle = sortedCourts(session).filter(isIdle);
   const previousTeams = new Set(
     idle.flatMap((court) => (court.lineup ? court.lineup.teams.map(teamKey) : [])),
   );
-  let base = idle.reduce((current, court) => setLineup(current, court.id, null), session);
+  const base = idle.reduce((current, court) => setLineup(current, court.id, null), session);
+  const env = makeEnv(base, ctx);
 
-  const held = heldPlayerIds(base);
-  const candidates = freePlayerIds(base).filter((id) => !held.has(id));
-  const courts = Math.min(idle.length, Math.floor(candidates.length / 4));
+  // The usual fill decides which Courts get a Lineup; it is also the first start.
+  const greedy = fillLineups(base, ctx);
+  const targets = fillOrder(base, idle).filter(
+    (court) => greedy.courts.find((c) => c.id === court.id)!.lineup !== null,
+  );
+  const courts = targets.length;
   if (courts === 0) return base;
 
-  const env = makeEnv(base, ctx);
+  const candidates = availablePlayerIds(base);
   const active = courts * 4;
   const { inn, field, slots } = restCut(candidates, active, env);
   const dom = domOf(field, env);
   const fieldSet = new Set(field);
+  const innSet = new Set(inn);
+  const partner = env.partner ?? new Map<string, string>();
+  const skills = new Map(base.players.map((player) => [player.id, player.skill]));
+  const fits = (court: Court, id: string) =>
+    fitsCourt(court, skills.get(id) ?? ("intermediate" as SkillLevel));
+
+  const picked = targets.flatMap((court) =>
+    lineupPlayerIds(greedy.courts.find((c) => c.id === court.id)!.lineup),
+  );
+  const pickedSet = new Set(picked);
+  const keepsUsualSteps = (order: readonly string[]) => {
+    const chosen = new Set(order.slice(0, active));
+    return (
+      inn.every((id) => chosen.has(id)) &&
+      [...chosen].every((id) => innSet.has(id) || fieldSet.has(id)) &&
+      isAllowed(dom, chosen)
+    );
+  };
+  // Without Fixed partners the usual steps can always be met; with them, only when the fill met them.
+  const strict = partner.size === 0 || keepsUsualSteps(picked);
+  // Who may take a place: the inn and the field, or (not `strict`) every Candidate.
+  const pool = strict ? candidates.filter((id) => innSet.has(id) || fieldSet.has(id)) : candidates;
+  const greedyOrder = (): string[] => [...picked, ...pool.filter((id) => !pickedSet.has(id))];
+
+  /** Hard rules (and, when `strict`, the usual steps) for the active places. */
+  const legal = (order: readonly string[]): boolean => {
+    for (let k = 0; k < courts; k++) {
+      for (let p = k * 4; p < k * 4 + 4; p++) {
+        const id = order[p]!;
+        if (!fits(targets[k]!, id)) return false;
+        const mate = partner.get(id);
+        if (mate !== undefined && order[p ^ 1] !== mate) return false;
+      }
+    }
+    return !strict || keepsUsualSteps(order);
+  };
 
   /** Field players added in random order, each only once everyone owed a place before them is in. */
   const randomChosen = (): string[] => {
@@ -129,21 +184,10 @@ export function rehashAllLineups(session: Session, ctx: EngineContext): Session 
     ];
   };
 
-  // Seed one start with the independent per-Court greedy picks so we are never worse than them.
+  /** Seed one start with the usual fill's picks, so we are never worse than them. */
   const greedyStart = (): string[] | null => {
-    let current = base;
-    const picked: string[] = [];
-    for (const court of idle.slice(0, courts)) {
-      const lineup = pickLineup(current, court.id, env);
-      if (!lineup) return null;
-      current = setLineup(current, court.id, lineup);
-      picked.push(...lineupPlayerIds(lineup));
-    }
-    const pickedSet = new Set(picked);
-    const fromField = picked.filter((id) => fieldSet.has(id)).length;
-    if (!inn.every((id) => pickedSet.has(id))) return null;
-    if (fromField !== slots || !isAllowed(dom, pickedSet)) return null;
-    return [...picked, ...field.filter((id) => !pickedSet.has(id))];
+    const order = greedyOrder();
+    return legal(order) ? order : null;
   };
 
   type Found = { cost: Cost; order: string[] };
@@ -161,42 +205,85 @@ export function rehashAllLineups(session: Session, ctx: EngineContext): Session 
     };
     if (better(bestAny)) bestAny = { cost, order: [...order] };
     // Identical Team set (on any Courts) is not "different".
-    const sameTeams = previousTeams.size === active / 2 && cost[7] === active / 2;
+    const sameTeams = previousTeams.size === active / 2 && cost[9] === active / 2;
     if (!sameTeams && better(bestDifferent)) bestDifferent = { cost, order: [...order] };
     return cost;
+  };
+
+  /**
+   * The position swaps for moving the player at `i` (an active place) with the one at `j`: a plain
+   * swap, or, when either has a Fixed partner, their whole Teams (a pair in the field moves as one).
+   * Null when there is no such move.
+   */
+  const moveFor = (order: readonly string[], i: number, j: number): [number, number][] | null => {
+    const a = order[i]!;
+    const b = order[j]!;
+    if (!partner.has(a) && !partner.has(b)) return [[i, j]];
+    if (j < active) {
+      if ((i ^ 1) === j || i === (j ^ 1)) return null;
+      return [
+        [i, j],
+        [i ^ 1, j ^ 1],
+      ];
+    }
+    // `j` is in the field: bring in two field players for the Team at `i`.
+    let other: number;
+    if (partner.has(b)) {
+      other = order.indexOf(partner.get(b)!);
+      if (other < active) return null;
+    } else {
+      other = active + randomInt(ctx.rng, order.length - active);
+      if (other === j || partner.has(order[other]!)) return null;
+    }
+    return [
+      [i, j],
+      [i ^ 1, other],
+    ];
+  };
+  const apply = (order: string[], swaps: readonly [number, number][]) => {
+    for (const [x, y] of swaps) [order[x], order[y]] = [order[y]!, order[x]!];
+  };
+  const undo = (order: string[], swaps: readonly [number, number][]) => {
+    for (const [x, y] of [...swaps].reverse()) [order[x], order[y]] = [order[y]!, order[x]!];
   };
 
   const perStart = Math.floor(MAX_EVALUATIONS / RESTARTS);
   let rejected = 0;
   for (let start = 0; start < RESTARTS; start++) {
-    const order = (start === 0 ? greedyStart() : null) ?? randomStart();
+    const first = start === 0 ? greedyStart() : null;
+    const order = first ?? randomStart();
+    if (!legal(order)) {
+      if (++rejected > MAX_REJECTED) break;
+      continue;
+    }
     let cost = consider(order);
     while (evaluations < Math.min(MAX_EVALUATIONS, (start + 1) * perStart)) {
       const i = randomInt(ctx.rng, active);
       const j = randomInt(ctx.rng, order.length);
-      // Never move an "inn" player out of the active positions.
-      if (i === j || (j >= active && !fieldSet.has(order[i]!))) {
+      const swaps = i === j ? null : moveFor(order, i, j);
+      if (!swaps) {
         if (++rejected > MAX_REJECTED) break;
         continue;
       }
-      [order[i], order[j]] = [order[j]!, order[i]!];
-      // A swap that brings a field player in must keep everyone owed a place before them in.
-      if (j >= active && !isAllowed(dom, new Set(order.slice(0, active)))) {
-        [order[i], order[j]] = [order[j]!, order[i]!];
+      apply(order, swaps);
+      if (!legal(order)) {
+        undo(order, swaps);
         if (++rejected > MAX_REJECTED) break;
         continue;
       }
       const next = consider(order);
       if (compareNumbers(next, cost) <= 0) cost = next;
-      else [order[i], order[j]] = [order[j]!, order[i]!];
+      else undo(order, swaps);
     }
     if (rejected > MAX_REJECTED) break;
   }
 
   const winner = (bestDifferent ?? bestAny) as Found | null;
-  if (!winner) return base;
-  chunks(winner.order, courts).forEach((teams, i) => {
-    base = setLineup(base, idle[i]!.id, { teams });
+  if (!winner) return greedy;
+  let result = base;
+  chunks(winner.order, courts).forEach((teams, k) => {
+    result = setLineup(result, targets[k]!.id, { teams });
   });
-  return base;
+  // A Court the fill left empty may have Candidates now that the players are arranged differently.
+  return fillLineups(result, ctx);
 }

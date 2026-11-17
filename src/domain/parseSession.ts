@@ -1,3 +1,4 @@
+import { normalizeLevels } from "./engine/hardRules.ts";
 import { MAX_APPLIED_REQUEST_IDS } from "./engine/requests.ts";
 import {
   SKILL_LEVELS,
@@ -110,6 +111,7 @@ function sessionPlayer(value: unknown): SessionPlayer | null {
     joinedAt: value.joinedAt,
   };
   if (typeof value.accountId === "string") player.accountId = value.accountId;
+  if (isId(value.fixedPartnerId)) player.fixedPartnerId = value.fixedPartnerId;
   return player;
 }
 
@@ -149,10 +151,13 @@ function court(value: unknown): Court | null {
     if (!lineupTeams) return null;
     parsedLineup = { teams: lineupTeams };
   }
+  // Unknown levels are dropped; none left (or every level) is an unrestricted Court.
+  const levels = Array.isArray(value.levels) ? normalizeLevels(value.levels) : undefined;
   return {
     id: value.id,
     number: value.number,
     name: courtNameOf(value.name, value.number),
+    ...(levels && levels.length > 0 ? { levels } : {}),
     lineup: parsedLineup,
     activeMatchId: (activeMatchId as string | null | undefined) ?? null,
   };
@@ -210,6 +215,29 @@ function streakResets(value: unknown): Record<string, number> | null {
   return resets;
 }
 
+/**
+ * Keep a Fixed partner link only when it points back at the same player and neither is removed
+ * (ADR-0011).
+ */
+function checkedPartners(players: SessionPlayer[]): SessionPlayer[] {
+  const byId = new Map(players.map((player) => [player.id, player]));
+  return players.map((player) => {
+    if (player.fixedPartnerId === undefined) return player;
+    const partner = byId.get(player.fixedPartnerId);
+    if (
+      partner &&
+      partner.id !== player.id &&
+      partner.fixedPartnerId === player.id &&
+      !partner.removed &&
+      !player.removed
+    ) {
+      return player;
+    }
+    const { fixedPartnerId: _dropped, ...rest } = player;
+    return rest;
+  });
+}
+
 /** A Session as it is saved or uploaded, or null when it can't be used. */
 export function parseSession(value: unknown): Session | null {
   if (!isRec(value)) return null;
@@ -244,7 +272,7 @@ export function parseSession(value: unknown): Session | null {
     pointSystem: value.pointSystem,
     plannedHours: value.plannedHours,
     startedAt: value.startedAt,
-    players,
+    players: checkedPartners(players),
     courts,
     matches,
     queues,

@@ -1,6 +1,6 @@
 # Spec: Court levels and Fixed partners
 
-Status: ready-for-agent
+Status: done (01, 02)
 
 Tickets: [01 Court levels](issues/01-court-levels.md), [02 Fixed partners](issues/02-fixed-partners.md) (blocked by 01).
 

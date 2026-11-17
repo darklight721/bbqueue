@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Session } from "../types.ts";
+import type { Session, SkillLevel } from "../types.ts";
 import {
   addCourt,
   addPlayer,
@@ -12,7 +12,10 @@ import {
   removeCourt,
   removeMatch,
   removePlayer,
+  setCourtLevels,
+  setFixedPartner,
   setSittingOut,
+  setSkill,
   startMatch,
 } from "./operations.ts";
 import { allPlayerStats } from "./playerStats.ts";
@@ -142,7 +145,34 @@ const steps: Step[] = [
   },
 ];
 
-function simulate(seed: number): void {
+/** Steps that also use Court levels, Fixed partners and Skill changes (ADR-0011). */
+const hardRuleSteps: Step[] = [
+  ...steps,
+  (s, rng, _now, ctx) => {
+    const court = pick(s.courts, rng);
+    if (!court) return s;
+    const levels = SKILL_LEVELS_ALL.filter(() => rng() < 0.5);
+    return settle(setCourtLevels(s, court.id, levels.length > 0 ? levels : ["advanced"], ctx), s);
+  },
+  (s, rng, _now, ctx) => {
+    const active = s.players.filter((x) => !x.removed);
+    const a = pick(active, rng);
+    const b = pick(active, rng);
+    if (!a || !b) return s;
+    return settle(setFixedPartner(s, a.id, rng() < 0.2 || a.id === b.id ? null : b.id, ctx), s);
+  },
+  (s, rng, _now, ctx) => {
+    const p = pick(
+      s.players.filter((x) => !x.removed),
+      rng,
+    );
+    return p ? settle(setSkill(s, p.id, pick(SKILL_LEVELS_ALL, rng)!, ctx), s) : s;
+  },
+];
+
+const SKILL_LEVELS_ALL: SkillLevel[] = ["beginner", "intermediate", "advanced"];
+
+function simulate(seed: number, stepsToUse: readonly Step[] = steps): void {
   const rng = createRng(seed * 7919);
   const ctx = makeCtx(seed);
   const players = 12 + randomInt(rng, 19);
@@ -164,11 +194,13 @@ function simulate(seed: number): void {
   let now = T0;
   for (let step = 0; step < 80; step++) {
     now += (1 + randomInt(rng, 5)) * MIN;
-    const op = steps[randomInt(rng, steps.length)]!;
+    const op = stepsToUse[randomInt(rng, stepsToUse.length)]!;
     s = op(s, rng, now, at(ctx, now));
     const problems = violations(s);
     if (problems.length > 0) {
-      throw new Error(`seed ${seed} step ${step}: ${problems.join("; ")}`);
+      throw new Error(
+        `seed ${seed} step ${step} (step kind ${stepsToUse.indexOf(op)}): ${problems.join("; ")}`,
+      );
     }
     // Derived helpers must also stay well-formed.
     for (const stats of allPlayerStats(s, now).values()) {
@@ -186,6 +218,10 @@ describe("randomised simulation", () => {
     for (let seed = 1; seed <= 200; seed++) simulate(seed);
     // Informational: the run is expected to take a second or two.
     expect(performance.now() - started).toBeLessThan(60_000);
+  }, 60_000);
+
+  it("keeps every hard rule, Court levels and Fixed partners included, over 200 seeded runs", () => {
+    for (let seed = 1; seed <= 200; seed++) simulate(seed, hardRuleSteps);
   }, 60_000);
 });
 
@@ -254,6 +290,12 @@ interface StaggeredOptions {
   latecomerAtMin?: number;
   /** Also stop once the clock reaches this minute. */
   untilMin?: number;
+  /** Each player's Skill level (overrides `mixedSkill`). */
+  skills?: readonly SkillLevel[];
+  /** Court levels per Court, by index (ADR-0011). */
+  courtLevels?: readonly (readonly SkillLevel[] | undefined)[];
+  /** Fixed partners, by player index (ADR-0011). */
+  fixedPairs?: readonly [number, number][];
 }
 
 interface StaggeredResult {
@@ -284,6 +326,14 @@ interface StaggeredResult {
   firstMatchAfterJoin: string[] | null;
   /** Matches started in the 60 minutes after the latecomer joined, per player. */
   startedAfterJoin: Map<string, number>;
+  /** Ended matches played per original player. */
+  played: Map<string, number>;
+  /** Longest run of Match starts each original player was free and sat out. */
+  sitRuns: Map<string, number>;
+  /** Times Fixed partners were on different Teams, or one played without the other. */
+  partnersApart: number;
+  /** Times a player was on a Court whose Court levels they don't fit. */
+  levelMisfits: number;
 }
 
 /**
@@ -303,11 +353,17 @@ function playStaggered(o: StaggeredOptions): StaggeredResult {
       courts: o.courts,
       players: Array.from({ length: o.players }, (_, i) => ({
         name: `P${i + 1}`,
-        skill: o.mixedSkill ? SKILL_CYCLE[i % 3]! : "intermediate",
+        skill: o.skills?.[i] ?? (o.mixedSkill ? SKILL_CYCLE[i % 3]! : "intermediate"),
       })),
     },
     ctx,
   );
+  for (const [i, levels] of (o.courtLevels ?? []).entries()) {
+    if (levels) s = unwrap(setCourtLevels(s, s.courts[i]!.id, levels, ctx));
+  }
+  for (const [a, b] of o.fixedPairs ?? []) {
+    s = unwrap(setFixedPartner(s, s.players[a]!.id, s.players[b]!.id, ctx));
+  }
   const originals = s.players.map((p) => p.id);
   const courtIds = s.courts.map((c) => c.id);
   const firstStart = new Map(courtIds.map((id, i) => [id, T0 + i * o.stagger * MIN]));
@@ -374,11 +430,33 @@ function playStaggered(o: StaggeredOptions): StaggeredResult {
   const counts = originals.map((id) => played.get(id)!);
 
   let maxSitRun = 0;
+  const sitRuns = new Map<string, number>();
   for (const id of originals) {
     let run = 0;
+    let longest = 0;
     for (const m of sorted) {
       if ([...m.teams[0], ...m.teams[1]].includes(id)) run = 0;
-      else if (m.freeAtStart.includes(id)) maxSitRun = Math.max(maxSitRun, ++run);
+      else if (m.freeAtStart.includes(id)) longest = Math.max(longest, ++run);
+    }
+    sitRuns.set(id, longest);
+    maxSitRun = Math.max(maxSitRun, longest);
+  }
+  const partnerOf = new Map(
+    s.players.flatMap((p) => (p.fixedPartnerId ? [[p.id, p.fixedPartnerId] as const] : [])),
+  );
+  let partnersApart = 0;
+  let levelMisfits = 0;
+  const skillOf = new Map(s.players.map((p) => [p.id, p.skill]));
+  for (const m of sorted) {
+    for (const team of m.teams) {
+      for (const id of team) {
+        const mate = partnerOf.get(id);
+        if (mate !== undefined && !team.includes(mate)) partnersApart += 1;
+      }
+    }
+    const court = s.courts.find((c) => c.id === m.courtId);
+    for (const id of [...m.teams[0], ...m.teams[1]]) {
+      if (court?.levels && !court.levels.includes(skillOf.get(id)!)) levelMisfits += 1;
     }
   }
   const startedAfterJoin = new Map<string, number>();
@@ -415,6 +493,10 @@ function playStaggered(o: StaggeredOptions): StaggeredResult {
     maxReturnsPerSet: Math.max(0, ...perSet.values()),
     firstMatchAfterJoin,
     startedAfterJoin,
+    played,
+    sitRuns,
+    partnersApart,
+    levelMisfits,
   };
 }
 
@@ -733,6 +815,83 @@ describe("Rehash over whole evenings", () => {
           ];
           now = Math.min(...nexts);
         }
+      }
+    }
+  });
+});
+
+// ---------------------------------------- Court levels and Fixed partners (ADR-0011)
+
+describe("Court levels and Fixed partners over whole evenings", () => {
+  const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
+
+  it("4–6 Advanced players on an Advanced-only Court out of 3 Courts: nobody is starved", () => {
+    for (const advanced of [4, 5, 6]) {
+      const players = 16;
+      const skills: SkillLevel[] = Array.from({ length: players }, (_, i) =>
+        i < advanced ? "advanced" : i % 2 === 0 ? "beginner" : "intermediate",
+      );
+      for (const seed of SEEDS) {
+        const r = playStaggered({
+          players,
+          courts: 3,
+          matches: 45,
+          stagger: 5,
+          seed,
+          skills,
+          courtLevels: [["advanced"]],
+        });
+        const label = `${advanced} Advanced, seed ${seed}`;
+        expect([label, r.levelMisfits]).toEqual([label, 0]);
+        // The Advanced-only Court is used, not left empty.
+        const onAdvancedCourt = r.session.matches.filter(
+          (m) => m.courtId === r.session.courts[0]!.id,
+        ).length;
+        expect([label, onAdvancedCourt]).toEqual([label, expect.toSatisfy((n: number) => n >= 10)]);
+        // Rests in a row stays within its limit, max(2 × Courts, floor(players / 4)) = 6.
+        expect([label, r.maxSitRun]).toEqual([label, expect.toSatisfy((n: number) => n <= 6)]);
+        // Nobody is starved: everyone plays, the others within 2 of each other at the end.
+        const counts = [...r.played.values()];
+        expect([label, Math.min(...counts)]).toEqual([
+          label,
+          expect.toSatisfy((n: number) => n >= 5),
+        ]);
+        const others = r.originals.slice(advanced).map((id) => r.played.get(id)!);
+        expect([label, Math.max(...others) - Math.min(...others)]).toEqual([
+          label,
+          expect.toSatisfy((n: number) => n <= 2),
+        ]);
+      }
+    }
+  });
+
+  it("two sets of Fixed partners among 12 players on 2 Courts: always one Team, nobody starved", () => {
+    for (const mixedSkill of [false, true]) {
+      for (const seed of SEEDS) {
+        const r = playStaggered({
+          players: 12,
+          courts: 2,
+          matches: 36,
+          stagger: 7,
+          seed,
+          mixedSkill,
+          fixedPairs: [
+            [0, 1],
+            [2, 3],
+          ],
+        });
+        const label = `${mixedSkill ? "mixed" : "same"} Skill, seed ${seed}`;
+        expect([label, r.partnersApart]).toEqual([label, 0]);
+        // Rests in a row stays within its limit, max(2 × Courts, floor(players / 4)) = 4.
+        expect([label, r.maxSitRun]).toEqual([label, expect.toSatisfy((n: number) => n <= 4)]);
+        const counts = [...r.played.values()];
+        expect([label, Math.max(...counts) - Math.min(...counts)]).toEqual([
+          label,
+          expect.toSatisfy((n: number) => n <= 2),
+        ]);
+        // Fixed partners play exactly as often as each other.
+        expect(r.played.get(r.originals[0]!)).toBe(r.played.get(r.originals[1]!));
+        expect(r.played.get(r.originals[2]!)).toBe(r.played.get(r.originals[3]!));
       }
     }
   });
