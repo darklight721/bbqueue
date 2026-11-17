@@ -8,7 +8,7 @@ See ADR-0011 and `.scratch/court-levels-and-fixed-partners/spec.md` (§1–6 and
 
 **Status:** done
 
-- [x] Domain: `Court.levels?: SkillLevel[]`, absent when unrestricted (also when every level is selected). `parseSession` drops unknown levels.
+- [x] Domain: `Court.levels?: SkillLevel[]`, absent when unrestricted (when no level, or every Skill level, is selected). `parseSession` drops unknown levels.
 - [x] `setCourtLevels(session, courtId, levels, ctx)` in `operations.ts`: refuses an empty set and re-picks the Court's Lineup if it no longer fits. An Active match keeps playing.
 - [x] `setSkill` re-picks a Lineup on a restricted Court that the player no longer fits.
 - [x] Engine: `candidatesFor` filters by the Court's levels, so Lineups, Rehash, replacing one player and Swap anyway all respect them. `rehashAll`'s local search treats a swap that breaks Court levels as illegal.
@@ -28,6 +28,10 @@ See ADR-0011 and `.scratch/court-levels-and-fixed-partners/spec.md` (§1–6 and
 
 - The host opens Edit court from the pencil and selects Advanced. The header shows the "Advanced" badge, and the Court's Lineup holds only Advanced players. Both survive a reload.
 - A Skill level that fewer than 4 Session players have isn't offered. Once it's selected, it stays shown after a player leaves and it drops to 3.
+- An unrestricted Court opens Edit court with no levels selected and the "Any level" hint.
+- With Beginner not offered, the host selects Advanced and Intermediate. The header shows both badges and no Beginner is picked into the Court's Lineup. This survives a reload.
+- With only Advanced offered, the host selects it. When an Intermediate leaves, the Court stays Advanced-only, and this survives a reload.
+- Unselecting every level on a restricted Court and saving makes it unrestricted: its badges go.
 - With fewer than four free Advanced players, the Court has no Lineup and shows "Waiting for Advanced players".
 - An Advanced-only Court gets its Lineup before an unrestricted Court with a lower number.
 - Changing a player in the Advanced Court's Lineup to Intermediate re-picks that Lineup.

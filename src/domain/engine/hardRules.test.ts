@@ -91,14 +91,10 @@ describe("Court levels: which can be chosen", () => {
     expect(offeredLevels(s, s.courts[0]!)).toEqual(["intermediate", "advanced"]);
   });
 
-  it("saves every Skill level when every offered one is selected, and nothing for none", () => {
-    expect(levelsToSave(["advanced", "intermediate"], ["intermediate", "advanced"])).toEqual([
-      "beginner",
-      "intermediate",
-      "advanced",
-    ]);
-    expect(levelsToSave(["advanced"], ["intermediate", "advanced"])).toEqual(["advanced"]);
-    expect(levelsToSave([], ["advanced"])).toBeNull();
+  it("saves exactly the selected levels, and every Skill level for none", () => {
+    expect(levelsToSave(["advanced", "intermediate"])).toEqual(["intermediate", "advanced"]);
+    expect(levelsToSave(["advanced"])).toEqual(["advanced"]);
+    expect(levelsToSave([])).toEqual(["beginner", "intermediate", "advanced"]);
   });
 
   it("stores levels in order without repeats, and every level as unrestricted", () => {
@@ -157,8 +153,8 @@ describe("setCourtLevels", () => {
   });
 });
 
-describe("a Court left with one level to choose from", () => {
-  it("becomes unrestricted when a player leaves, and gets a Lineup", () => {
+describe("a Court keeps its Court levels when players change", () => {
+  it("stays restricted when a player leaves and its own level is the only one offered", () => {
     const ctx = makeCtx();
     // Advanced-only, with 3 Advanced and 4 Intermediate: waiting for Advanced players.
     let s = fill(
@@ -167,36 +163,16 @@ describe("a Court left with one level to choose from", () => {
     );
     expect(s.courts[0]!.lineup).toBeNull();
     s = unwrap(removePlayer(s, "i1", ctx));
-    expect(s.courts[0]).not.toHaveProperty("levels");
-    expect(s.courts[0]!.lineup).not.toBeNull();
+    expect(s.courts[0]!.levels).toEqual(["advanced"]);
+    expect(s.courts[0]!.lineup).toBeNull();
     expect(violations(s)).toEqual([]);
   });
 
-  it("becomes unrestricted when a Skill change leaves its other level with 3 players", () => {
+  it("stays restricted when a Skill change leaves its other level with 3 players", () => {
     const ctx = makeCtx();
     const s = fill(withLevels(session({ players: roster({ a: 4, i: 4 }) }), 1, ["advanced"]), ctx);
     const next = unwrap(setSkill(s, "i1", "beginner", ctx));
-    expect(next.courts[0]).not.toHaveProperty("levels");
-  });
-
-  it("stays restricted while another level still has 4 players, even if its own has fewer", () => {
-    const ctx = makeCtx();
-    const s = fill(withLevels(session({ players: roster({ a: 4, i: 4 }) }), 1, ["advanced"]), ctx);
-    const next = unwrap(removePlayer(s, "a4", ctx));
     expect(next.courts[0]!.levels).toEqual(["advanced"]);
-  });
-
-  it("keeps a two-level restriction, which is always a choice", () => {
-    const ctx = makeCtx();
-    const s = fill(
-      withLevels(session({ players: roster({ a: 4, i: 4, b: 4 }) }), 1, [
-        "intermediate",
-        "advanced",
-      ]),
-      ctx,
-    );
-    const next = unwrap(removePlayer(unwrap(removePlayer(s, "i1", ctx)), "b1", ctx));
-    expect(next.courts[0]!.levels).toEqual(["intermediate", "advanced"]);
   });
 });
 

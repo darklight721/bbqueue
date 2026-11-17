@@ -37,8 +37,8 @@ export function CourtEdit({ court }: { court: Court }) {
   const [draft, setDraft] = useState(court.name);
   const [attempted, setAttempted] = useState(false);
   const offered = offeredLevels(session, court);
-  const [selected, setSelected] = useState<SkillLevel[]>(court.levels ?? offered);
-  const [levelsAttempted, setLevelsAttempted] = useState(false);
+  // An unrestricted Court has no level selected (ADR-0011).
+  const [selected, setSelected] = useState<SkillLevel[]>(court.levels ?? []);
   const inputRef = useRef<HTMLInputElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
 
@@ -47,18 +47,16 @@ export function CourtEdit({ court }: { court: Court }) {
     .map((other) => other.name);
   const nameError = validateCourtName(draft, otherNames);
   const shownError = attempted && nameError ? courtNameMessage(nameError) : null;
-  // Court levels are only a choice with at least two offered levels. With fewer, the sheet doesn't
-  // show them (and the Court is unrestricted: one left with one level becomes so, ADR-0011).
-  const choosing = offered.length > 1;
-  const levels = choosing ? levelsToSave(selected, offered) : null;
+  // With no level offered, the sheet has just the Court name.
+  const choosing = offered.length > 0;
+  const levels = choosing ? levelsToSave(selected) : null;
 
   function startEditing() {
     // Synchronously, so the sheet focuses inside the tap.
     flushSync(() => {
       setDraft(court.name);
       setAttempted(false);
-      setSelected(court.levels ?? offeredLevels(session, court));
-      setLevelsAttempted(false);
+      setSelected(court.levels ?? []);
       setEditing(true);
     });
   }
@@ -73,10 +71,6 @@ export function CourtEdit({ court }: { court: Court }) {
     if (nameError) {
       setAttempted(true);
       inputRef.current?.focus();
-      return;
-    }
-    if (choosing && levels === null) {
-      setLevelsAttempted(true);
       return;
     }
     const nameChanged = normalizeCourtName(draft) !== court.name;
@@ -131,9 +125,7 @@ export function CourtEdit({ court }: { court: Court }) {
           <LevelChips
             offered={offered}
             selected={selected}
-            error={levelsAttempted && selected.length === 0 ? "Choose at least one level" : null}
             onToggle={(level) => {
-              setLevelsAttempted(false);
               setSelected((current) =>
                 current.includes(level)
                   ? current.filter((other) => other !== level)
@@ -147,25 +139,19 @@ export function CourtEdit({ court }: { court: Court }) {
   );
 }
 
-/** "Court levels": one toggle chip per offered Skill level (at least two). */
+/** "Court levels": one toggle chip per offered Skill level. None selected means unrestricted. */
 function LevelChips({
   offered,
   selected,
-  error,
   onToggle,
 }: {
   offered: readonly SkillLevel[];
   selected: readonly SkillLevel[];
-  error: string | null;
   onToggle: (level: SkillLevel) => void;
 }) {
   const hintId = useId();
-  const errorId = useId();
   return (
-    <fieldset
-      className="mt-1 flex flex-col gap-2"
-      aria-describedby={error ? `${errorId} ${hintId}` : hintId}
-    >
+    <fieldset className="mt-1 flex flex-col gap-2" aria-describedby={hintId}>
       <legend className="mb-2 text-sm font-semibold text-base-content/80">Court levels</legend>
       <div className="flex flex-wrap gap-2">
         {offered.map((level) => {
@@ -188,13 +174,10 @@ function LevelChips({
           );
         })}
       </div>
-      {error ? (
-        <p id={errorId} className="text-sm font-semibold text-error">
-          {error}
-        </p>
-      ) : null}
       <p id={hintId} className="text-sm text-base-content/70">
-        Only players of these levels are picked for this court.
+        {selected.length === 0
+          ? "Any level can be picked for this court."
+          : "Only players of these levels are picked for this court."}
       </p>
     </fieldset>
   );

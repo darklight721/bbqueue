@@ -1050,12 +1050,17 @@ test.describe("Court levels", () => {
     );
     await expect(badges(page, 1)).toHaveCount(0);
 
+    // An unrestricted Court has no level selected.
     await pencil(page, "Court 1").click();
-    await expect(chip(page, "Intermediate")).toBeChecked();
-    await expect(chip(page, "Advanced")).toBeChecked();
-    await expect(chip(page, "Beginner")).toHaveCount(0);
-    await levelChips(page).getByText("Intermediate", { exact: true }).click();
     await expect(chip(page, "Intermediate")).not.toBeChecked();
+    await expect(chip(page, "Advanced")).not.toBeChecked();
+    await expect(chip(page, "Beginner")).toHaveCount(0);
+    await expect(levelChips(page)).toContainText("Any level can be picked for this court.");
+    await levelChips(page).getByText("Advanced", { exact: true }).click();
+    await expect(chip(page, "Advanced")).toBeChecked();
+    await expect(levelChips(page)).toContainText(
+      "Only players of these levels are picked for this court.",
+    );
     await sheet(page).getByRole("button", { name: "Save" }).click();
     await expect(sheet(page)).toBeHidden();
     await expect(notice(page, "Court updated")).toBeVisible();
@@ -1115,26 +1120,7 @@ test.describe("Court levels", () => {
     await expect(chip(page, "Beginner")).toHaveCount(0);
   });
 
-  test("with only one level to choose, Edit court shows no Court levels", async ({ page }) => {
-    await openWith(
-      page,
-      [
-        ...ADVANCED.map((name) => [name, "advanced"] as [string, SkillLevel]),
-        ...["Eve", "Fay", "Gus"].map((name) => [name, "intermediate"] as [string, SkillLevel]),
-      ],
-      [{}],
-    );
-    await pencil(page, "Court 1").click();
-    await expect(sheet(page).getByRole("textbox", { name: "Court name" })).toBeVisible();
-    await expect(levelChips(page)).toHaveCount(0);
-
-    await sheet(page).getByRole("textbox", { name: "Court name" }).fill("Center");
-    await sheet(page).getByRole("button", { name: "Save" }).click();
-    await expect(notice(page, "Court renamed")).toBeVisible();
-    expect((await storedSession(page)).courts[0]!.levels).toBeUndefined();
-  });
-
-  test("an Advanced-only Court left with no other level to choose becomes unrestricted", async ({
+  test("the host keeps Beginners off a Court by selecting the other two levels, then opens it again", async ({
     page,
   }) => {
     await openWith(
@@ -1144,24 +1130,86 @@ test.describe("Court levels", () => {
         ...["Eve", "Fay", "Gus", "Hal"].map(
           (name) => [name, "intermediate"] as [string, SkillLevel],
         ),
+        ...["Jon", "Kim"].map((name) => [name, "beginner"] as [string, SkillLevel]),
       ],
-      [{ levels: ["advanced"] }],
+      [
+        {
+          lineup: {
+            teams: [
+              ["Jon", "Kim"],
+              ["Ana", "Ben"],
+            ],
+          },
+        },
+      ],
     );
+
+    // Beginner isn't offered (2 players), but selecting the other two still keeps Beginners out.
+    await pencil(page, "Court 1").click();
+    await expect(chip(page, "Beginner")).toHaveCount(0);
+    await levelChips(page).getByText("Intermediate", { exact: true }).click();
+    await levelChips(page).getByText("Advanced", { exact: true }).click();
+    await sheet(page).getByRole("button", { name: "Save" }).click();
+    await expect(notice(page, "Court updated")).toBeVisible();
+
+    const check = async () => {
+      await expect(badges(page, 1)).toHaveText([/Intermediate/, /Advanced/]);
+      await expect
+        .poll(async () =>
+          playersOf(await lineupOf(court(page, 1))).filter((name) => ["Jon", "Kim"].includes(name)),
+        )
+        .toEqual([]);
+    };
+    await check();
+    expect((await storedSession(page)).courts[0]!.levels).toEqual(["intermediate", "advanced"]);
+    await page.reload();
+    await check();
+
+    // Unselecting every level makes the Court unrestricted again.
+    await pencil(page, "Court 1").click();
+    await expect(chip(page, "Intermediate")).toBeChecked();
+    await expect(chip(page, "Advanced")).toBeChecked();
+    await levelChips(page).getByText("Intermediate", { exact: true }).click();
+    await levelChips(page).getByText("Advanced", { exact: true }).click();
+    await expect(levelChips(page)).toContainText("Any level can be picked for this court.");
+    await sheet(page).getByRole("button", { name: "Save" }).click();
+    await expect(notice(page, "Court updated")).toBeVisible();
+    await expect(badges(page, 1)).toHaveCount(0);
+    expect((await storedSession(page)).courts[0]!.levels).toBeUndefined();
+  });
+
+  test("with only Advanced offered, an Advanced-only Court stays so when an Intermediate leaves", async ({
+    page,
+  }) => {
+    await openWith(
+      page,
+      [
+        ...ADVANCED.map((name) => [name, "advanced"] as [string, SkillLevel]),
+        ...["Eve", "Fay", "Gus"].map((name) => [name, "intermediate"] as [string, SkillLevel]),
+      ],
+      [{}],
+    );
+    await pencil(page, "Court 1").click();
+    await expect(levelChips(page).getByRole("checkbox")).toHaveCount(1);
+    await levelChips(page).getByText("Advanced", { exact: true }).click();
+    await sheet(page).getByRole("button", { name: "Save" }).click();
+    await expect(notice(page, "Court updated")).toBeVisible();
     await expect(badges(page, 1)).toHaveText([/Advanced/]);
 
-    // Eve leaves: 3 Intermediate players are left, so Advanced is the only level to choose.
+    // Eve leaves: the Court keeps its Court levels.
     await playersRegion(page).getByRole("button", { name: "More for Eve", exact: true }).click();
     await page.getByRole("dialog", { name: "Eve" }).getByRole("button", { name: "Remove" }).click();
     await page
       .getByRole("dialog", { name: "Remove Eve from this session?" })
       .getByRole("button", { name: "Remove", exact: true })
       .click();
+    await expect(page.getByRole("dialog", { name: "Remove Eve from this session?" })).toBeHidden();
 
-    await expect(badges(page, 1)).toHaveCount(0);
-    await expect.poll(async () => (await storedSession(page)).courts[0]!.levels).toBeUndefined();
+    await expect(badges(page, 1)).toHaveText([/Advanced/]);
+    expect((await storedSession(page)).courts[0]!.levels).toEqual(["advanced"]);
     await page.reload();
     await expect(court(page, 1)).toBeVisible();
-    await expect(badges(page, 1)).toHaveCount(0);
+    await expect(badges(page, 1)).toHaveText([/Advanced/]);
   });
 
   test("with fewer than four free Advanced players the Court waits for Advanced players", async ({

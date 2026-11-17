@@ -135,11 +135,9 @@ test.describe("Shared active session between two people", () => {
     await page.getByRole("button", { name: "Edit Court 1", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "Edit court" });
     const levels = sheet.getByRole("group", { name: "Court levels" });
+    await expect(levels.getByRole("checkbox", { name: "Intermediate", exact: true })).toBeVisible();
+    await levels.getByText("Advanced", { exact: true }).click();
     await expect(levels.getByRole("checkbox", { name: "Advanced", exact: true })).toBeChecked();
-    await levels.getByText("Intermediate", { exact: true }).click();
-    await expect(
-      levels.getByRole("checkbox", { name: "Intermediate", exact: true }),
-    ).not.toBeChecked();
     await sheet.getByRole("button", { name: "Save" }).click();
     await expect(sheet).toBeHidden();
 
