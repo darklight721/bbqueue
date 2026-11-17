@@ -5,7 +5,6 @@ import { NAME_ERROR_MESSAGE } from "../../../components/nameErrors.ts";
 import { NameSheet } from "../../../components/NameSheet.tsx";
 import {
   levelsToSave,
-  MIN_PLAYERS_PER_LEVEL,
   normalizeLevels,
   offeredLevels,
   renameCourt,
@@ -48,8 +47,9 @@ export function CourtEdit({ court }: { court: Court }) {
     .map((other) => other.name);
   const nameError = validateCourtName(draft, otherNames);
   const shownError = attempted && nameError ? courtNameMessage(nameError) : null;
-  // No chips at all (no Skill level has 4 players): the Court stays as it is.
-  const choosing = offered.length > 0;
+  // Court levels are only a choice with at least two offered levels. With fewer, the sheet doesn't
+  // show them (and the Court is unrestricted: one left with one level becomes so, ADR-0011).
+  const choosing = offered.length > 1;
   const levels = choosing ? levelsToSave(selected, offered) : null;
 
   function startEditing() {
@@ -127,25 +127,27 @@ export function CourtEdit({ court }: { court: Court }) {
         onSave={save}
         onClose={stopEditing}
       >
-        <LevelChips
-          offered={offered}
-          selected={selected}
-          error={levelsAttempted && selected.length === 0 ? "Choose at least one level" : null}
-          onToggle={(level) => {
-            setLevelsAttempted(false);
-            setSelected((current) =>
-              current.includes(level)
-                ? current.filter((other) => other !== level)
-                : [...current, level],
-            );
-          }}
-        />
+        {choosing ? (
+          <LevelChips
+            offered={offered}
+            selected={selected}
+            error={levelsAttempted && selected.length === 0 ? "Choose at least one level" : null}
+            onToggle={(level) => {
+              setLevelsAttempted(false);
+              setSelected((current) =>
+                current.includes(level)
+                  ? current.filter((other) => other !== level)
+                  : [...current, level],
+              );
+            }}
+          />
+        ) : null}
       </NameSheet>
     </>
   );
 }
 
-/** "Court levels": one toggle chip per offered Skill level. */
+/** "Court levels": one toggle chip per offered Skill level (at least two). */
 function LevelChips({
   offered,
   selected,
@@ -165,38 +167,34 @@ function LevelChips({
       aria-describedby={error ? `${errorId} ${hintId}` : hintId}
     >
       <legend className="mb-2 text-sm font-semibold text-base-content/80">Court levels</legend>
-      {offered.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {offered.map((level) => {
-            const on = selected.includes(level);
-            return (
-              <label
-                key={level}
-                className={`btn h-11 min-h-11 rounded-full px-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-primary ${
-                  on ? "btn-primary" : "btn-outline border-base-300 text-base-content/75"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  className="sr-only"
-                  checked={on}
-                  onChange={() => onToggle(level)}
-                />
-                {SKILL_LABEL[level]}
-              </label>
-            );
-          })}
-        </div>
-      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {offered.map((level) => {
+          const on = selected.includes(level);
+          return (
+            <label
+              key={level}
+              className={`btn h-11 min-h-11 rounded-full px-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-primary ${
+                on ? "btn-primary" : "btn-outline border-base-300 text-base-content/75"
+              }`}
+            >
+              <input
+                type="checkbox"
+                className="sr-only"
+                checked={on}
+                onChange={() => onToggle(level)}
+              />
+              {SKILL_LABEL[level]}
+            </label>
+          );
+        })}
+      </div>
       {error ? (
         <p id={errorId} className="text-sm font-semibold text-error">
           {error}
         </p>
       ) : null}
       <p id={hintId} className="text-sm text-base-content/70">
-        {offered.length > 0
-          ? "Only players of these levels are picked for this court."
-          : `A level needs ${MIN_PLAYERS_PER_LEVEL} players before a court can be kept for it.`}
+        Only players of these levels are picked for this court.
       </p>
     </fieldset>
   );

@@ -24,6 +24,8 @@ Vocabulary per `GLOSSARY.md`. This spec adds **Court levels** and **Fixed partne
 - A Skill level is offered only if at least 4 Session players have it. Removed players don't count. Players who are Sitting out do count, so the choices don't change as people sit out and come back.
 - A level that is already selected is always shown, so the host can untick it, even if it has dropped below 4.
 - Selecting every offered level makes the Court unrestricted again. Saving with nothing selected isn't allowed.
+- Court levels are only shown when at least two levels are offered. With one or none, Edit court has just the Court name.
+- When a player leaves or changes Skill level and a Court with Court levels is left with only one offered level (its own), the Court becomes unrestricted and its badge goes.
 
 ### 3. Who can set them, and when
 
@@ -125,6 +127,8 @@ Vocabulary per `GLOSSARY.md`. This spec adds **Court levels** and **Fixed partne
 
 - The host opens Edit court from the pencil and selects Advanced. The header shows the "Advanced" badge, and the Court's Lineup holds only Advanced players. Both survive a reload.
 - A Skill level that fewer than 4 Session players have isn't offered. Once it's selected, it stays shown after a player leaves and it drops to 3.
+- With only one level offered, Edit court shows no Court levels, and renaming leaves the Court unrestricted.
+- An Advanced-only Court becomes unrestricted when an Intermediate leaves and only 3 are left: its badge goes, and this survives a reload.
 - With fewer than four free Advanced players, the Court has no Lineup and shows "Waiting for Advanced players".
 - An Advanced-only Court gets its Lineup before an unrestricted Court with a lower number.
 - Changing a player in the Advanced Court's Lineup to Intermediate re-picks that Lineup.

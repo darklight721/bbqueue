@@ -1115,6 +1115,55 @@ test.describe("Court levels", () => {
     await expect(chip(page, "Beginner")).toHaveCount(0);
   });
 
+  test("with only one level to choose, Edit court shows no Court levels", async ({ page }) => {
+    await openWith(
+      page,
+      [
+        ...ADVANCED.map((name) => [name, "advanced"] as [string, SkillLevel]),
+        ...["Eve", "Fay", "Gus"].map((name) => [name, "intermediate"] as [string, SkillLevel]),
+      ],
+      [{}],
+    );
+    await pencil(page, "Court 1").click();
+    await expect(sheet(page).getByRole("textbox", { name: "Court name" })).toBeVisible();
+    await expect(levelChips(page)).toHaveCount(0);
+
+    await sheet(page).getByRole("textbox", { name: "Court name" }).fill("Center");
+    await sheet(page).getByRole("button", { name: "Save" }).click();
+    await expect(notice(page, "Court renamed")).toBeVisible();
+    expect((await storedSession(page)).courts[0]!.levels).toBeUndefined();
+  });
+
+  test("an Advanced-only Court left with no other level to choose becomes unrestricted", async ({
+    page,
+  }) => {
+    await openWith(
+      page,
+      [
+        ...ADVANCED.map((name) => [name, "advanced"] as [string, SkillLevel]),
+        ...["Eve", "Fay", "Gus", "Hal"].map(
+          (name) => [name, "intermediate"] as [string, SkillLevel],
+        ),
+      ],
+      [{ levels: ["advanced"] }],
+    );
+    await expect(badges(page, 1)).toHaveText(["Advanced"]);
+
+    // Eve leaves: 3 Intermediate players are left, so Advanced is the only level to choose.
+    await playersRegion(page).getByRole("button", { name: "More for Eve", exact: true }).click();
+    await page.getByRole("dialog", { name: "Eve" }).getByRole("button", { name: "Remove" }).click();
+    await page
+      .getByRole("dialog", { name: "Remove Eve from this session?" })
+      .getByRole("button", { name: "Remove", exact: true })
+      .click();
+
+    await expect(badges(page, 1)).toHaveCount(0);
+    await expect.poll(async () => (await storedSession(page)).courts[0]!.levels).toBeUndefined();
+    await page.reload();
+    await expect(court(page, 1)).toBeVisible();
+    await expect(badges(page, 1)).toHaveCount(0);
+  });
+
   test("with fewer than four free Advanced players the Court waits for Advanced players", async ({
     page,
   }) => {

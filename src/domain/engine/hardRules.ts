@@ -41,6 +41,24 @@ export function offeredLevels(session: Session, court: Pick<Court, "levels">): S
 }
 
 /**
+ * Make unrestricted every Court left with only one offered level (its own), after Session players
+ * leave or change Skill level: with nothing else to choose from, the Court is open to every level.
+ */
+export function dropLoneCourtLevels(session: Session): Session {
+  const lone = (court: Court) =>
+    court.levels !== undefined && offeredLevels(session, court).length < 2;
+  if (!session.courts.some(lone)) return session;
+  return {
+    ...session,
+    courts: session.courts.map((court) => {
+      if (!lone(court)) return court;
+      const { levels: _old, ...rest } = court;
+      return rest;
+    }),
+  };
+}
+
+/**
  * The Court levels to save for a choice among the offered levels: every Skill level (unrestricted)
  * when every offered one is selected, otherwise the selection. Null for an empty selection.
  */

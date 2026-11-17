@@ -17,7 +17,7 @@ import {
   validateCourtName,
 } from "../validation.ts";
 import { makeId, type EngineContext } from "./context.ts";
-import { normalizeLevels } from "./hardRules.ts";
+import { dropLoneCourtLevels, normalizeLevels } from "./hardRules.ts";
 import {
   fillLineups,
   releasePlayers,
@@ -538,7 +538,8 @@ export function removePlayer(
   if (!leaving) return fail("player-not-found");
   if (busyPlayerIds(session).has(playerId)) return fail("player-in-active-match");
   // Removing one of two Fixed partners ends the Fixed partners; the other stays (ADR-0011).
-  const marked: Session = {
+  // A Court left with only one level to choose from becomes unrestricted (ADR-0011).
+  const marked: Session = dropLoneCourtLevels({
     ...session,
     players: session.players.map((player) =>
       player.id === playerId
@@ -547,7 +548,7 @@ export function removePlayer(
           ? withoutPartner(player)
           : player,
     ),
-  };
+  });
   const released = releasePlayers(clearPlayerFromQueues(marked, playerId), [playerId], ctx);
   return ok(fillLineups(released, ctx));
 }
@@ -584,7 +585,8 @@ export function setSittingOut(
 /**
  * Change a Session player's Skill level. It counts from the next Lineup the app picks: Lineups
  * already shown, Queues and Active matches stay as they are, except a Lineup on a Court whose
- * Court levels the player no longer fits, which is re-picked (ADR-0011).
+ * Court levels the player no longer fits, which is re-picked, and a Court left with only one level
+ * to choose from, which becomes unrestricted (ADR-0011).
  */
 export function setSkill(
   session: Session,
@@ -595,11 +597,17 @@ export function setSkill(
   const player = findPlayer(session, playerId);
   if (!player) return fail("player-not-found");
   if (player.skill === skill) return ok(session);
-  const changed: Session = {
+  if (!session.courts.some((court) => court.levels !== undefined)) {
+    return ok({
+      ...session,
+      players: session.players.map((p) => (p.id === playerId ? { ...p, skill } : p)),
+    });
+  }
+  // A Court left with only one level to choose from becomes unrestricted (ADR-0011).
+  const changed = dropLoneCourtLevels({
     ...session,
     players: session.players.map((p) => (p.id === playerId ? { ...p, skill } : p)),
-  };
-  if (!session.courts.some((court) => court.levels !== undefined)) return ok(changed);
+  });
   return ok(fillLineups(settleLineups(changed, ctx), ctx));
 }
 

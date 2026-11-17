@@ -157,6 +157,49 @@ describe("setCourtLevels", () => {
   });
 });
 
+describe("a Court left with one level to choose from", () => {
+  it("becomes unrestricted when a player leaves, and gets a Lineup", () => {
+    const ctx = makeCtx();
+    // Advanced-only, with 3 Advanced and 4 Intermediate: waiting for Advanced players.
+    let s = fill(
+      withLevels(session({ players: roster({ a: 3, i: 4 }), courts: 1 }), 1, ["advanced"]),
+      ctx,
+    );
+    expect(s.courts[0]!.lineup).toBeNull();
+    s = unwrap(removePlayer(s, "i1", ctx));
+    expect(s.courts[0]).not.toHaveProperty("levels");
+    expect(s.courts[0]!.lineup).not.toBeNull();
+    expect(violations(s)).toEqual([]);
+  });
+
+  it("becomes unrestricted when a Skill change leaves its other level with 3 players", () => {
+    const ctx = makeCtx();
+    const s = fill(withLevels(session({ players: roster({ a: 4, i: 4 }) }), 1, ["advanced"]), ctx);
+    const next = unwrap(setSkill(s, "i1", "beginner", ctx));
+    expect(next.courts[0]).not.toHaveProperty("levels");
+  });
+
+  it("stays restricted while another level still has 4 players, even if its own has fewer", () => {
+    const ctx = makeCtx();
+    const s = fill(withLevels(session({ players: roster({ a: 4, i: 4 }) }), 1, ["advanced"]), ctx);
+    const next = unwrap(removePlayer(s, "a4", ctx));
+    expect(next.courts[0]!.levels).toEqual(["advanced"]);
+  });
+
+  it("keeps a two-level restriction, which is always a choice", () => {
+    const ctx = makeCtx();
+    const s = fill(
+      withLevels(session({ players: roster({ a: 4, i: 4, b: 4 }) }), 1, [
+        "intermediate",
+        "advanced",
+      ]),
+      ctx,
+    );
+    const next = unwrap(removePlayer(unwrap(removePlayer(s, "i1", ctx)), "b1", ctx));
+    expect(next.courts[0]!.levels).toEqual(["intermediate", "advanced"]);
+  });
+});
+
 describe("picking with Court levels", () => {
   it("only offers players who fit as Candidates", () => {
     const s = withLevels(session({ players: roster({ a: 4, i: 2, b: 2 }) }), 1, [
@@ -184,7 +227,7 @@ describe("picking with Court levels", () => {
 
   it("re-picks a Lineup on a restricted Court when a player in it no longer fits", () => {
     const ctx = makeCtx();
-    const s = fill(withLevels(session({ players: roster({ a: 6, i: 2 }) }), 1, ["advanced"]), ctx);
+    const s = fill(withLevels(session({ players: roster({ a: 6, i: 4 }) }), 1, ["advanced"]), ctx);
     const inLineup = lineupSet(s, 1)[0]!;
     const next = unwrap(setSkill(s, inLineup, "intermediate", ctx));
     expect(lineupSet(next, 1)).not.toContain(inLineup);
