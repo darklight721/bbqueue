@@ -5,8 +5,8 @@ import { SKILL_LEVELS, type Court, type Session, type SkillLevel } from "../type
  * and Fixed partners (two players picked together, always as one Team, or not at all).
  */
 
-/** At least this many Session players must have a Skill level for it to be offered as a Court level. */
-export const MIN_PLAYERS_PER_LEVEL = 4;
+/** A Court with Court levels needs at least this many Session players who fit to fill a Lineup. */
+export const PLAYERS_PER_COURT = 4;
 
 /** True when the Court allows only some Skill levels. */
 export function isRestricted(court: Pick<Court, "levels">): boolean {
@@ -28,16 +28,12 @@ export function normalizeLevels(levels: readonly unknown[]): SkillLevel[] | unde
 }
 
 /**
- * The Skill levels the Session host may choose for a Court: those at least 4 Session players have
- * (removed players don't count, Sitting out does), plus any the Court already has.
+ * How many Session players fit a selection of Court levels: those whose Skill level is selected,
+ * Sitting out included, removed not. Edit court warns when this is under `PLAYERS_PER_COURT`.
  */
-export function offeredLevels(session: Session, court: Pick<Court, "levels">): SkillLevel[] {
-  return SKILL_LEVELS.filter(
-    (level) =>
-      court.levels?.includes(level) ||
-      session.players.filter((player) => !player.removed && player.skill === level).length >=
-        MIN_PLAYERS_PER_LEVEL,
-  );
+export function playersWhoFit(session: Session, selected: readonly SkillLevel[]): number {
+  return session.players.filter((player) => !player.removed && selected.includes(player.skill))
+    .length;
 }
 
 /**

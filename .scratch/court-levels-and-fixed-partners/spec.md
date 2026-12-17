@@ -21,11 +21,9 @@ Vocabulary per `GLOSSARY.md`. This spec adds **Court levels** and **Fixed partne
 
 ### 2. Which levels can be chosen
 
-- A Skill level is offered only if at least 4 Session players have it. Removed players don't count. Players who are Sitting out do count, so the choices don't change as people sit out and come back.
-- A level that is already selected is always shown, so the host can untick it, even if it has dropped below 4.
-- An unrestricted Court has no level selected, and saving with nothing selected makes the Court unrestricted. Otherwise the Court allows exactly the selected levels: selecting Advanced and Intermediate keeps Beginners out, even when Beginner isn't offered.
-- Court levels are shown when at least one level is offered. With none, Edit court has just the Court name.
-- The hint under the chips says "Any level can be picked for this court." with nothing selected, and "Only players of these levels are picked for this court." otherwise.
+- All three Skill levels are always offered, however many Session players have each, so levels can be combined: with 6 Intermediate and 2 Advanced players, a Court for Intermediate and Advanced fits 8.
+- An unrestricted Court has no level selected, and saving with nothing selected makes the Court unrestricted. Otherwise the Court allows exactly the selected levels: selecting Advanced and Intermediate keeps Beginners out, even when only 2 players are Beginners. Selecting all three is the same as unrestricted, and is saved that way.
+- The hint under the chips says "Any level can be picked for this court." with nothing or everything selected. When the selection fits fewer than 4 Session players (removed players don't count, Sitting out players do), it says "Only 2 players fit this court." and saving is still allowed: the Court then waits for players who fit. Otherwise it says "Only players of these levels are picked for this court."
 - A Court keeps its Court levels when players leave or change Skill level. Only the Session host changes them.
 
 ### 3. Who can set them, and when
@@ -89,7 +87,7 @@ Vocabulary per `GLOSSARY.md`. This spec adds **Court levels** and **Fixed partne
 
 ### 12. Edit court
 
-- The pencil in the Court card header opens **"Edit court"** instead of "Edit court name". The sheet has the Court name field (unchanged rules from the Court names spec) and a "Court levels" row of toggle chips, one per offered Skill level.
+- The pencil in the Court card header opens **"Edit court"** instead of "Edit court name". The sheet has the Court name field (unchanged rules from the Court names spec) and a "Court levels" row of toggle chips, one per Skill level.
 - A restricted Court's header shows a small badge for each of its Court levels ("Advanced"). Viewers see it too. Unrestricted Courts show no badge.
 - The toast says "Court updated", or "Court renamed" when only the name changed.
 
@@ -127,11 +125,10 @@ Vocabulary per `GLOSSARY.md`. This spec adds **Court levels** and **Fixed partne
 `e2e/session-courts.spec.ts`, new describe "Court levels":
 
 - The host opens Edit court from the pencil and selects Advanced. The header shows the "Advanced" badge, and the Court's Lineup holds only Advanced players. Both survive a reload.
-- A Skill level that fewer than 4 Session players have isn't offered. Once it's selected, it stays shown after a player leaves and it drops to 3.
 - An unrestricted Court opens Edit court with no levels selected and the "Any level" hint.
-- With Beginner not offered, the host selects Advanced and Intermediate. The header shows both badges and no Beginner is picked into the Court's Lineup. This survives a reload.
-- With only Advanced offered, the host selects it. When an Intermediate leaves, the Court stays Advanced-only, and this survives a reload.
-- Unselecting every level on a restricted Court and saving makes it unrestricted: its badges go.
+- With 6 Intermediate, 2 Advanced and 2 Beginner players on 2 Courts, Edit court offers all three levels. The host selects Intermediate and Advanced: the header shows both badges and no Beginner is picked into the Court's Lineup. This survives a reload. Ticking Beginner too shows the "Any level" hint and saves the Court unrestricted.
+- Selecting Advanced with only 2 Advanced players shows "Only 2 players fit this court." Once saved, the Court shows "Waiting for Advanced players", and this survives a reload. Unselecting every level and saving makes it unrestricted: its badges go and it gets a Lineup.
+- An Advanced-only Court stays so when an Intermediate leaves, and this survives a reload.
 - With fewer than four free Advanced players, the Court has no Lineup and shows "Waiting for Advanced players".
 - An Advanced-only Court gets its Lineup before an unrestricted Court with a lower number.
 - Changing a player in the Advanced Court's Lineup to Intermediate re-picks that Lineup.

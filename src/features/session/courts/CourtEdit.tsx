@@ -6,12 +6,13 @@ import { NameSheet } from "../../../components/NameSheet.tsx";
 import {
   levelsToSave,
   normalizeLevels,
-  offeredLevels,
+  PLAYERS_PER_COURT,
+  playersWhoFit,
   renameCourt,
   setCourtLevels,
   type Result,
 } from "../../../domain/engine/index.ts";
-import { SKILL_LABEL, type Court, type SkillLevel } from "../../../domain/types.ts";
+import { SKILL_LABEL, SKILL_LEVELS, type Court, type SkillLevel } from "../../../domain/types.ts";
 import {
   MAX_COURT_NAME_LENGTH,
   normalizeCourtName,
@@ -36,7 +37,6 @@ export function CourtEdit({ court }: { court: Court }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(court.name);
   const [attempted, setAttempted] = useState(false);
-  const offered = offeredLevels(session, court);
   // An unrestricted Court has no level selected (ADR-0011).
   const [selected, setSelected] = useState<SkillLevel[]>(court.levels ?? []);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,9 +47,7 @@ export function CourtEdit({ court }: { court: Court }) {
     .map((other) => other.name);
   const nameError = validateCourtName(draft, otherNames);
   const shownError = attempted && nameError ? courtNameMessage(nameError) : null;
-  // With no level offered, the sheet has just the Court name.
-  const choosing = offered.length > 0;
-  const levels = choosing ? levelsToSave(selected) : null;
+  const levels = levelsToSave(selected);
 
   function startEditing() {
     // Synchronously, so the sheet focuses inside the tap.
@@ -75,7 +73,6 @@ export function CourtEdit({ court }: { court: Court }) {
     }
     const nameChanged = normalizeCourtName(draft) !== court.name;
     const levelsChanged =
-      levels !== null &&
       (normalizeLevels(levels)?.join() ?? "all") !== (court.levels?.join() ?? "all");
     if (!nameChanged && !levelsChanged) {
       stopEditing();
@@ -121,32 +118,45 @@ export function CourtEdit({ court }: { court: Court }) {
         onSave={save}
         onClose={stopEditing}
       >
-        {choosing ? (
-          <LevelChips
-            offered={offered}
-            selected={selected}
-            onToggle={(level) => {
-              setSelected((current) =>
-                current.includes(level)
-                  ? current.filter((other) => other !== level)
-                  : [...current, level],
-              );
-            }}
-          />
-        ) : null}
+        <LevelChips
+          selected={selected}
+          fitting={playersWhoFit(session, selected)}
+          onToggle={(level) => {
+            setSelected((current) =>
+              current.includes(level)
+                ? current.filter((other) => other !== level)
+                : [...current, level],
+            );
+          }}
+        />
       </NameSheet>
     </>
   );
 }
 
-/** "Court levels": one toggle chip per offered Skill level. None selected means unrestricted. */
+/** The hint under the Court levels chips (ADR-0011). */
+function levelsHint(selected: readonly SkillLevel[], fitting: number): string {
+  // None or every level selected both save an unrestricted Court.
+  if (selected.length === 0 || normalizeLevels(selected) === undefined) {
+    return "Any level can be picked for this court.";
+  }
+  if (fitting < PLAYERS_PER_COURT) {
+    return `Only ${fitting} ${fitting === 1 ? "player fits" : "players fit"} this court.`;
+  }
+  return "Only players of these levels are picked for this court.";
+}
+
+/**
+ * "Court levels": one toggle chip per Skill level. None (or every one) selected means
+ * unrestricted. `fitting` is how many Session players fit the selection.
+ */
 function LevelChips({
-  offered,
   selected,
+  fitting,
   onToggle,
 }: {
-  offered: readonly SkillLevel[];
   selected: readonly SkillLevel[];
+  fitting: number;
   onToggle: (level: SkillLevel) => void;
 }) {
   const hintId = useId();
@@ -154,7 +164,7 @@ function LevelChips({
     <fieldset className="mt-1 flex flex-col gap-2" aria-describedby={hintId}>
       <legend className="mb-2 text-sm font-semibold text-base-content/80">Court levels</legend>
       <div className="flex flex-wrap gap-2">
-        {offered.map((level) => {
+        {SKILL_LEVELS.map((level) => {
           const on = selected.includes(level);
           return (
             <label
@@ -175,9 +185,7 @@ function LevelChips({
         })}
       </div>
       <p id={hintId} className="text-sm text-base-content/70">
-        {selected.length === 0
-          ? "Any level can be picked for this court."
-          : "Only players of these levels are picked for this court."}
+        {levelsHint(selected, fitting)}
       </p>
     </fieldset>
   );

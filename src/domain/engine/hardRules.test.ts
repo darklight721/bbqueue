@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { parseSession } from "../parseSession.ts";
 import type { Session, SessionPlayer, SkillLevel } from "../types.ts";
-import { levelsToSave, normalizeLevels, offeredLevels, partnerMap } from "./hardRules.ts";
+import { levelsToSave, normalizeLevels, partnerMap, playersWhoFit } from "./hardRules.ts";
 import { fillLineups } from "./lineups.ts";
 import {
   fill,
@@ -78,17 +78,14 @@ function teamOf(s: Session, courtNumber: number, id: string): string[] | undefin
 // --------------------------------------------------------------------- Court levels
 
 describe("Court levels: which can be chosen", () => {
-  it("offers a Skill level 4 Session players have, Sitting out included, removed not", () => {
-    const players = roster({ a: 4, i: 3, b: 5 }).map((p) =>
-      p.id === "a1" ? { ...p, sittingOut: true } : p.id === "b1" ? { ...p, removed: true } : p,
+  it("counts the Session players who fit a selection, Sitting out included, removed not", () => {
+    const players = roster({ a: 2, i: 6, b: 2 }).map((p) =>
+      p.id === "a1" ? { ...p, sittingOut: true } : p.id === "i1" ? { ...p, removed: true } : p,
     );
     const s = session({ players });
-    expect(offeredLevels(s, s.courts[0]!)).toEqual(["beginner", "advanced"]);
-  });
-
-  it("keeps showing a level the Court already has, even below 4 players", () => {
-    const s = withLevels(session({ players: roster({ a: 3, i: 6 }) }), 1, ["advanced"]);
-    expect(offeredLevels(s, s.courts[0]!)).toEqual(["intermediate", "advanced"]);
+    expect(playersWhoFit(s, ["intermediate", "advanced"])).toBe(7);
+    expect(playersWhoFit(s, ["advanced"])).toBe(2);
+    expect(playersWhoFit(s, [])).toBe(0);
   });
 
   it("saves exactly the selected levels, and every Skill level for none", () => {
@@ -117,6 +114,16 @@ describe("setCourtLevels", () => {
       ok: false,
       reason: "court-not-found",
     });
+  });
+
+  it("keeps Beginners off an Intermediate and Advanced Court with only 2 Advanced players", () => {
+    const ctx = makeCtx();
+    const s = fill(session({ players: roster({ a: 2, i: 6, b: 2 }), courts: 2 }), ctx);
+    const next = unwrap(setCourtLevels(s, "c1", ["intermediate", "advanced"], ctx));
+    expect(next.courts[0]!.levels).toEqual(["intermediate", "advanced"]);
+    const lineup = lineupSet(next, 1);
+    expect(lineup).toHaveLength(4);
+    expect(lineup.every((id) => skillOf(next, id) !== "beginner")).toBe(true);
   });
 
   it("re-picks a Lineup that no longer fits, with players who fit", () => {

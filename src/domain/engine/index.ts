@@ -56,12 +56,12 @@ export type {
 } from "./scoring.ts";
 export { upNext } from "./upNext.ts";
 export {
-  MIN_PLAYERS_PER_LEVEL,
+  PLAYERS_PER_COURT,
   isRestricted,
   levelsToSave,
   normalizeLevels,
-  offeredLevels,
   partnerMap,
+  playersWhoFit,
 } from "./hardRules.ts";
 export type { UpNext, UpNextReason, UpNextRow } from "./upNext.ts";
 export { toEndedSession } from "./endedSession.ts";
