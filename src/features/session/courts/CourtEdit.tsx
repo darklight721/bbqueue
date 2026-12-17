@@ -6,7 +6,6 @@ import { NameSheet } from "../../../components/NameSheet.tsx";
 import {
   levelsToSave,
   normalizeLevels,
-  PLAYERS_PER_COURT,
   playersWhoFit,
   renameCourt,
   setCourtLevels,
@@ -20,6 +19,7 @@ import {
   type NameError,
 } from "../../../domain/validation.ts";
 import { useSessionActions, useSessionView } from "../context.ts";
+import { levelsHint } from "./courtLevelsText.ts";
 
 function courtNameMessage(error: NameError): string {
   if (error === "duplicate") return "Another court has this name";
@@ -132,18 +132,6 @@ export function CourtEdit({ court }: { court: Court }) {
       </NameSheet>
     </>
   );
-}
-
-/** The hint under the Court levels chips (ADR-0011). */
-function levelsHint(selected: readonly SkillLevel[], fitting: number): string {
-  // None or every level selected both save an unrestricted Court.
-  if (selected.length === 0 || normalizeLevels(selected) === undefined) {
-    return "Any level can be picked for this court.";
-  }
-  if (fitting < PLAYERS_PER_COURT) {
-    return `Only ${fitting} ${fitting === 1 ? "player fits" : "players fit"} this court.`;
-  }
-  return "Only players of these levels are picked for this court.";
 }
 
 /**

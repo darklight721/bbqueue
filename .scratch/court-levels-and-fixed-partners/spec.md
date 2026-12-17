@@ -23,7 +23,7 @@ Vocabulary per `GLOSSARY.md`. This spec adds **Court levels** and **Fixed partne
 
 - All three Skill levels are always offered, however many Session players have each, so levels can be combined: with 6 Intermediate and 2 Advanced players, a Court for Intermediate and Advanced fits 8.
 - An unrestricted Court has no level selected, and saving with nothing selected makes the Court unrestricted. Otherwise the Court allows exactly the selected levels: selecting Advanced and Intermediate keeps Beginners out, even when only 2 players are Beginners. Selecting all three is the same as unrestricted, and is saved that way.
-- The hint under the chips says "Any level can be picked for this court." with nothing or everything selected. When the selection fits fewer than 4 Session players (removed players don't count, Sitting out players do), it says "Only 2 players fit this court." and saving is still allowed: the Court then waits for players who fit. Otherwise it says "Only players of these levels are picked for this court."
+- The hint under the chips says "Any level can be picked for this court." with nothing or everything selected. When the selection fits fewer than 4 Session players, it says "Only 2 players fit this court." ("Only 1 player fits this court.", "No players fit this court.") and saving is still allowed: the Court then waits for players who fit. Removed players don't count, Sitting out players do, and a player whose Fixed partner doesn't fit doesn't count either, since they can only be picked together. Otherwise it says "Only players of these levels are picked for this court."
 - A Court keeps its Court levels when players leave or change Skill level. Only the Session host changes them.
 
 ### 3. Who can set them, and when

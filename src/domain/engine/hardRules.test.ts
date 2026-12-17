@@ -88,6 +88,12 @@ describe("Court levels: which can be chosen", () => {
     expect(playersWhoFit(s, [])).toBe(0);
   });
 
+  it("leaves out a player whose Fixed partner doesn't fit, since they're only picked together", () => {
+    const s = session({ players: partnered(roster({ a: 4, i: 4 }), "a4", "i1") });
+    expect(playersWhoFit(s, ["advanced"])).toBe(3);
+    expect(playersWhoFit(s, ["intermediate", "advanced"])).toBe(8);
+  });
+
   it("saves exactly the selected levels, and every Skill level for none", () => {
     expect(levelsToSave(["advanced", "intermediate"])).toEqual(["intermediate", "advanced"]);
     expect(levelsToSave(["advanced"])).toEqual(["advanced"]);
@@ -161,7 +167,7 @@ describe("setCourtLevels", () => {
 });
 
 describe("a Court keeps its Court levels when players change", () => {
-  it("stays restricted when a player leaves and its own level is the only one offered", () => {
+  it("stays restricted when a player leaves while it waits for Advanced players", () => {
     const ctx = makeCtx();
     // Advanced-only, with 3 Advanced and 4 Intermediate: waiting for Advanced players.
     let s = fill(

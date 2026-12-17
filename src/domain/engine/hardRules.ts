@@ -28,12 +28,15 @@ export function normalizeLevels(levels: readonly unknown[]): SkillLevel[] | unde
 }
 
 /**
- * How many Session players fit a selection of Court levels: those whose Skill level is selected,
- * Sitting out included, removed not. Edit court warns when this is under `PLAYERS_PER_COURT`.
+ * How many Session players fit a selection of Court levels: those whose Skill level is selected
+ * and whose Fixed partner, if they have one, fits too (they can only be picked together).
+ * Sitting out counts, removed doesn't. Edit court warns when this is under `PLAYERS_PER_COURT`.
  */
 export function playersWhoFit(session: Session, selected: readonly SkillLevel[]): number {
-  return session.players.filter((player) => !player.removed && selected.includes(player.skill))
-    .length;
+  const fitting = session.players
+    .filter((player) => !player.removed && selected.includes(player.skill))
+    .map((player) => player.id);
+  return keepWholePairs(fitting, partnerMap(session)).length;
 }
 
 /**

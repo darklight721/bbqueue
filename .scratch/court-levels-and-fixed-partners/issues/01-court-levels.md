@@ -14,7 +14,7 @@ See ADR-0011 and `.scratch/court-levels-and-fixed-partners/spec.md` (§1–6 and
 - [x] Engine: `candidatesFor` filters by the Court's levels, so Lineups, Rehash, replacing one player and Swap anyway all respect them. `rehashAll`'s local search treats a swap that breaks Court levels as illegal.
 - [x] `fillLineups` gives restricted Courts their Lineups first (the one with the fewest players who fit first), then unrestricted Courts by number.
 - [x] `upNext` forecasts for an unrestricted Court and returns null when every Court is restricted.
-- [x] All three levels are offered. "Only N players fit this court." when the selection fits fewer than 4 Session players who aren't removed (Sitting out counts). Unit-tested.
+- [x] All three levels are offered. "Only 2 players fit this court." ("Only 1 player fits this court.", "No players fit this court.") when the selection fits fewer than 4 Session players who aren't removed (Sitting out counts; a player whose Fixed partner doesn't fit doesn't). Unit-tested.
 - [x] "Edit court" sheet (replaces "Edit court name"): Court name field as before, plus a "Court levels" chip row. Toast "Court updated", or "Court renamed" when only the name changed.
 - [x] A restricted Court's header shows a badge per level, for viewers too.
 - [x] With fewer than four free players who fit: no Lineup, and the Court says "Waiting for Advanced players" (its levels joined with "or").
