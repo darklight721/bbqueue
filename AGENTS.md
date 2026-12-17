@@ -12,6 +12,14 @@ Default canonical labels (needs-triage, needs-info, ready-for-agent, ready-for-h
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## Review before committing
+
+Before every `feat` or `fix` commit, run the `code-reviewer` agent (`.claude/agents/code-reviewer.md`, Opus) on the uncommitted change, after the checks and e2e pass. Start it as a fresh agent, never a fork, so it has none of this session's context. Hand it only the diff and the `.scratch/<feature>/` spec or ticket the change belongs to, not your own account of what the change does or why it is right.
+
+- Fix each finding, or say in the commit message why it doesn't apply. If the fixes change behaviour, rerun the touched tests and review again.
+- When the change also touches e2e specs, Security Rules or the Firebase Backend, run the `e2e-gap-reviewer` or `rules-security-reviewer` as well, in parallel.
+- Tell the user the verdict and what you did about each finding.
+
 ## Testing
 
 ### E2E specs are part of done
