@@ -85,12 +85,15 @@ function EndMatchForm({ teamLabels, onSave, onEndWithoutWinner, onCancel }: EndM
         <span className="line-clamp-2 text-center text-base leading-tight font-semibold break-words">
           {teamLabels[index]}
         </span>
-        <span
-          aria-hidden="true"
-          className={`font-display text-sm font-bold tracking-wider uppercase ${on ? "" : "invisible"}`}
-        >
-          Won
-        </span>
+        {/* Only on the picked Team: a hidden placeholder would push an unpicked name off centre. */}
+        {on ? (
+          <span
+            aria-hidden="true"
+            className="font-display text-sm font-bold tracking-wider uppercase"
+          >
+            Won
+          </span>
+        ) : null}
       </label>
     );
   }
