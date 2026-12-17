@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import type { Club, ClubPlayer } from "../../src/domain/types.ts";
-import { court, openScoreDialog } from "../session-helpers.ts";
+import { court, openEndMatchDialog } from "../session-helpers.ts";
 import { seedSharedClub, signUp, uniqueId } from "./emulator.ts";
 
 // Steps shared by the two-person specs about Shared Active sessions. Roy (Organizer, and Session
@@ -72,8 +72,16 @@ export async function watchFromHome(anaPage: Page) {
   await expect(anaPage.getByText("Watching. Roy Smith runs this session.")).toBeVisible();
 }
 
-export async function endMatchWithoutScore(page: Page) {
-  const dialog = await openScoreDialog(page, 1);
-  await dialog.getByRole("button", { name: "End without score" }).click();
+/** Roy ends the Match on Court 1 by picking its first Team as the Winner, with no Score. */
+export async function endMatchWithPickedWinner(page: Page) {
+  const dialog = await openEndMatchDialog(page, 1);
+  await dialog.getByRole("radiogroup", { name: "Who won?" }).locator("label").first().click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(court(page, 1).getByText("Idle", { exact: true })).toBeVisible();
+}
+
+export async function endMatchWithoutWinner(page: Page) {
+  const dialog = await openEndMatchDialog(page, 1);
+  await dialog.getByRole("button", { name: "End without winner" }).click();
   await expect(court(page, 1).getByText("Idle", { exact: true })).toBeVisible();
 }

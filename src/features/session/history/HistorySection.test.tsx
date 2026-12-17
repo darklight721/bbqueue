@@ -36,8 +36,6 @@ function fresh(): Session {
       name: "Thursday",
       clubId: null,
       clubName: null,
-      pointSystem: 21,
-      plannedHours: 2,
       courts: 2,
       players: NAMES.map((name, i) => ({
         name,
@@ -125,7 +123,7 @@ describe("HistorySection", () => {
     const m2 = session.matches.find((m) => m.number === 2)!;
 
     expect(second!.getByText("Match #2 · Court 2")).toBeInTheDocument();
-    expect(second!.getByText("No score")).toBeInTheDocument();
+    expect(second!.getByText("No winner")).toBeInTheDocument();
     expect(second!.getByText("08:05")).toBeInTheDocument();
     for (const name of [...names(session, m2.teams[0]), ...names(session, m2.teams[1])]) {
       expect(second!.getByText(name)).toBeInTheDocument();
@@ -133,7 +131,7 @@ describe("HistorySection", () => {
 
     expect(first!.getByText("Match #1 · Court 1")).toBeInTheDocument();
     expect(first!.getByText("12:34")).toBeInTheDocument();
-    expect(first!.queryByText("No score")).not.toBeInTheDocument();
+    expect(first!.queryByText("No winner")).not.toBeInTheDocument();
     expect(first!.getByText("21")).toBeInTheDocument();
     expect(first!.getByText("15")).toBeInTheDocument();
     // Winners are emphasised.
@@ -185,7 +183,7 @@ describe("EndSessionSection", () => {
     renderSession(session);
     await userEvent.click(screen.getByRole("button", { name: "End session" }));
     expect(screen.getByRole("dialog", { name: "End session?" })).toHaveAccessibleDescription(
-      "1 match in progress will be ended without a score.",
+      "1 match in progress will be ended without a winner.",
     );
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
@@ -193,7 +191,7 @@ describe("EndSessionSection", () => {
     setSession(session);
     await userEvent.click(screen.getByRole("button", { name: "End session" }));
     expect(screen.getByRole("dialog", { name: "End session?" })).toHaveAccessibleDescription(
-      "2 matches in progress will be ended without a score.",
+      "2 matches in progress will be ended without a winner.",
     );
   });
 
@@ -232,7 +230,7 @@ describe("EndSessionSection", () => {
     expect(getSession()).toBeNull();
     const [ended] = getEndedSessions();
     expect(ended).toMatchObject({ id: played.id, name: "Thursday" });
-    // The match in progress was ended too (without a score).
+    // The match in progress was ended too (without a winner).
     expect(ended!.matches).toHaveLength(3);
     expect(ended!.matches.map((match) => match.number)).toEqual([1, 2, 3]);
   });

@@ -13,9 +13,9 @@ import { NAME_ERROR_MESSAGE } from "../../components/nameErrors.ts";
 import { NumberStepper } from "../../components/NumberStepper.tsx";
 import { Screen } from "../../components/Screen.tsx";
 import { ClubPlayerTile, GuestTile } from "../../components/PlayerTiles.tsx";
-import { createSession, MAX_COURTS, suggestPointSystem } from "../../domain/engine/index.ts";
+import { createSession, MAX_COURTS } from "../../domain/engine/index.ts";
 import { newId } from "../../domain/ids.ts";
-import type { Club, PointSystem } from "../../domain/types.ts";
+import type { Club } from "../../domain/types.ts";
 import { normalizeName } from "../../domain/validation.ts";
 import { canStartSession } from "../../domain/permissions.ts";
 import { roleInClub } from "../../domain/clubChanges.ts";
@@ -34,9 +34,6 @@ import {
   COURTS_MIN,
   defaultSessionName,
   type Guest,
-  HOURS_MAX,
-  HOURS_MIN,
-  HOURS_STEP,
   initialClubChoice,
   MIN_PLAYERS,
   NO_CHOICE,
@@ -80,8 +77,6 @@ export function NewSessionScreen() {
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
   const [guests, setGuests] = useState<Guest[]>([]);
   const [courts, setCourts] = useState(1);
-  const [hours, setHours] = useState(1);
-  const [manualPoints, setManualPoints] = useState<PointSystem | null>(null);
   const [confirmReplace, setConfirmReplace] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -95,9 +90,6 @@ export function NewSessionScreen() {
   const clubPlayers = useMemo(() => (club ? byName(club.players) : []), [club]);
   const checkedCount = clubPlayers.filter((player) => checked.has(player.id)).length;
   const playerCount = checkedCount + guests.length;
-
-  const suggestion = suggestPointSystem({ players: playerCount, courts, hours });
-  const pointSystem: PointSystem = manualPoints ?? suggestion?.pointSystem ?? 21;
 
   const clashes = useMemo(() => clashingGuestIds(guests, club), [guests, club]);
   const takenNames = useMemo(
@@ -179,8 +171,6 @@ export function NewSessionScreen() {
       checkedIds: checked,
       guests,
       courts,
-      hours,
-      pointSystem,
       newId,
     });
     const session = createSession(plan.input, { now: Date.now(), rng: Math.random });
@@ -249,8 +239,7 @@ export function NewSessionScreen() {
               <p
                 className={`text-sm text-base-content/65 ${sharedActive ? "leading-snug" : "truncate"}`}
               >
-                {blocker ??
-                  `${courts} ${courts === 1 ? "court" : "courts"} · ${hours} ${hours === 1 ? "hour" : "hours"} · ${pointSystem} points`}
+                {blocker ?? `${courts} ${courts === 1 ? "court" : "courts"}`}
               </p>
             )}
           </div>
@@ -414,7 +403,7 @@ export function NewSessionScreen() {
         </div>
       </Section>
 
-      <Section title="Courts and time">
+      <Section title="Courts">
         <div className="grid grid-cols-2 gap-3">
           <NumberStepper
             label="Courts"
@@ -423,23 +412,8 @@ export function NewSessionScreen() {
             max={MAX_COURTS}
             onChange={setCourts}
           />
-          <NumberStepper
-            label="Hours"
-            value={hours}
-            min={HOURS_MIN}
-            max={HOURS_MAX}
-            step={HOURS_STEP}
-            onChange={setHours}
-          />
         </div>
       </Section>
-
-      <PointSystemField
-        value={pointSystem}
-        onChange={setManualPoints}
-        suggestion={suggestion}
-        onUseSuggestion={() => setManualPoints(null)}
-      />
 
       <ConfirmDialog
         open={confirmReplace !== null}
@@ -532,64 +506,5 @@ function EmptyNote({ children }: { children: ReactNode }) {
     <p className="rounded-box border-[1.5px] border-dashed border-base-300 px-4 py-5 text-center text-base-content/70">
       {children}
     </p>
-  );
-}
-
-function PointSystemField({
-  value,
-  onChange,
-  suggestion,
-  onUseSuggestion,
-}: {
-  value: PointSystem;
-  onChange: (value: PointSystem) => void;
-  suggestion: { pointSystem: PointSystem; gamesEach: number } | null;
-  onUseSuggestion: () => void;
-}) {
-  const groupName = useId();
-  const reasonId = useId();
-  const differs = suggestion !== null && suggestion.pointSystem !== value;
-  return (
-    <fieldset className="flex flex-col gap-3" aria-describedby={suggestion ? reasonId : undefined}>
-      <legend className="mb-3 font-display text-2xl uppercase">Point system</legend>
-      <div className="grid grid-cols-2 gap-3">
-        {([21, 31] as const).map((points) => {
-          const on = value === points;
-          return (
-            <label
-              key={points}
-              className={`btn btn-lg h-16 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${
-                on ? "btn-primary" : "btn-outline border-base-300 bg-base-100"
-              }`}
-            >
-              <input
-                type="radio"
-                className="sr-only"
-                name={groupName}
-                value={points}
-                aria-label={`${points} points`}
-                checked={on}
-                onChange={() => onChange(points)}
-              />
-              <span className="font-display text-3xl font-bold">{points}</span>
-              <span className="text-sm font-semibold opacity-80">points</span>
-            </label>
-          );
-        })}
-      </div>
-      {suggestion ? (
-        <div className="flex min-h-9 items-center justify-between gap-2">
-          <p id={reasonId} className="text-sm text-base-content/70">
-            Suggested: {suggestion.pointSystem} — about {suggestion.gamesEach}{" "}
-            {suggestion.gamesEach === 1 ? "game" : "games"} each
-          </p>
-          {differs ? (
-            <button type="button" className="btn btn-ghost btn-sm -mr-2" onClick={onUseSuggestion}>
-              Use suggestion
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </fieldset>
   );
 }

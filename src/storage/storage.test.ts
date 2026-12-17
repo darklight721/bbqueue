@@ -59,6 +59,7 @@ function endedSession(id: string, endedAt: number): EndedSession {
         target: 21,
         startedAt: endedAt - 900,
         endedAt: endedAt - 100,
+        winner: 0,
         score: [21, 10],
       },
     ],
@@ -85,7 +86,7 @@ describe("clubs", () => {
     expect(JSON.parse(localStorage.getItem("bq:v1:clubs")!)).toEqual({ version: 1, data: [club] });
   });
 
-  it("gives Matches saved without a Target the Session's Point system", () => {
+  it("reads a Session saved with a Point system as the placeholder, and gives its Matches their Winner", () => {
     const legacyMatch = {
       id: "m1",
       number: 1,
@@ -103,10 +104,8 @@ describe("clubs", () => {
     };
     const legacy = { ...session, pointSystem: 31, matches: [legacyMatch] };
     localStorage.setItem("bq:v1:session", JSON.stringify({ version: 1, data: legacy }));
-    expect(loadSession()?.matches[0]).toMatchObject({ id: "m1", target: 31 });
-    const withTarget = { ...legacy, matches: [{ ...legacyMatch, target: 21 }] };
-    localStorage.setItem("bq:v1:session", JSON.stringify({ version: 1, data: withTarget }));
-    expect(loadSession()?.matches[0]!.target).toBe(21);
+    expect(loadSession()?.pointSystem).toBe(21);
+    expect(loadSession()?.matches[0]).toMatchObject({ id: "m1", target: 21, winner: 0 });
   });
 
   it("treats corrupt JSON, wrong version and bad shape as absent", () => {

@@ -1,17 +1,17 @@
 import { accountIdsEqual } from "./accountId.ts";
 import { rankStandings } from "./engine/summary.ts";
-import type { Club, EndedSession } from "./types.ts";
+import type { Club, EndedSession, Side } from "./types.ts";
 
-/** Fewest Ended matches together (with at least one scored) before a Partner can be the Best partner. */
+/** Fewest Ended matches together (with at least one with a Winner) before a Partner can be the Best partner. */
 export const BEST_PARTNER_MIN_TOGETHER = 3;
 
-/** Wins ÷ (wins + losses); null when there is no win or loss (not 0%). Unscored matches don't count. */
+/** Wins ÷ (wins + losses); null when there is no win or loss (not 0%). Matches without a Winner don't count. */
 export function winRate(wins: number, losses: number): number | null {
   return wins + losses === 0 ? null : wins / (wins + losses);
 }
 
 export interface PlayTotals {
-  /** Ended matches played, scored or not. */
+  /** Ended matches played, with a Winner or not. */
   played: number;
   wins: number;
   losses: number;
@@ -60,7 +60,7 @@ export interface PlayRecord {
   partners: {
     /** Most Ended matches together. */
     mostFrequent: PlayPartner | null;
-    /** Highest Win rate with at least 3 matches together, one scored; null when none qualify. */
+    /** Highest Win rate with at least 3 matches together, one with a Winner; null when none qualify. */
     best: PlayPartner | null;
   };
 }
@@ -71,15 +71,8 @@ export interface PlayRecordTarget {
   clubPlayerId: string;
 }
 
-/** 0 or 1: the Team that won a scored match; null for unscored or level scores (as `rankStandings`). */
-function winnerIndex(score: [number, number] | null): 0 | 1 | null {
-  if (!score || score[0] === score[1]) return null;
-  return score[0] > score[1] ? 0 : 1;
-}
-
-/** How a match went for the Team on `side`: a win, a loss, or neither (unscored or level). */
-function outcome(score: [number, number] | null, side: 0 | 1): { won: boolean; lost: boolean } {
-  const winner = winnerIndex(score);
+/** How a match went for the Team on `side`: a win, a loss, or neither (no Winner). */
+function outcome(winner: Side | null, side: Side): { won: boolean; lost: boolean } {
   return { won: winner === side, lost: winner !== null && winner !== side };
 }
 
@@ -132,7 +125,7 @@ function compute(
           : null;
       if (side === null) continue;
       played += 1;
-      const { won, lost } = outcome(match.score, side);
+      const { won, lost } = outcome(match.winner, side);
       if (won) wins += 1;
       if (lost) losses += 1;
 
@@ -224,7 +217,7 @@ function compute(
 /**
  * Club view: the Play record of one Club player, over the Ended sessions of that Club
  * (matched by `clubPlayerId`; older Ended sessions without it add nothing). `clubs` supplies the
- * current roster names. Only Ended matches count; unscored ones count as played only.
+ * current roster names. Only Ended matches count; ones without a Winner count as played only.
  */
 export function clubPlayRecord(
   endedSessions: readonly EndedSession[],
@@ -261,7 +254,7 @@ export function accountPlayRecord(
 
 /**
  * Each Club player's Last played: the Start of the most recent Ended session of the Club in which
- * they played an Ended match (scored or not). Being a Session player without a Match doesn't count,
+ * they played an Ended match (with a Winner or not). Being a Session player without a Match doesn't count,
  * and older Ended sessions without `clubPlayerId` add nothing. Club players who never played aren't
  * in the map.
  */

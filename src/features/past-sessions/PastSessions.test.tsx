@@ -37,6 +37,7 @@ function ended(
       target: 21,
       startedAt: endedAt - 3_000_000 + number * 1000,
       endedAt: endedAt - 2_000_000 + number * 1000,
+      winner: number === 1 ? (0 as const) : null,
       score: number === 1 ? ([21, 10] as [number, number]) : null,
     })),
     ...overrides,
@@ -171,9 +172,9 @@ describe("past sessions routes", () => {
     expect(within(matches[0]!).getByText("16:40")).toBeInTheDocument();
     expect(within(matches[0]!).getByText("21").parentElement).toHaveTextContent("Won, 21");
     expect(within(matches[1]!).getByText("Match #2 · Court 1")).toBeInTheDocument();
-    expect(matches[1]).toHaveTextContent("No score");
-    // One Target only: not shown.
-    expect(screen.queryByText("21 pts")).not.toBeInTheDocument();
+    expect(matches[1]).toHaveTextContent("No winner");
+    // There is no Point system: no points total is shown.
+    expect(screen.queryByText(/pts/)).not.toBeInTheDocument();
 
     // Read-only apart from deleting the whole session (EndedSessionDelete.test.tsx).
     expect(screen.getAllByRole("button", { name: /delete|remove/i })).toEqual([
@@ -201,15 +202,21 @@ describe("past sessions routes", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Old night" })).toBeInTheDocument();
   });
 
-  it("shows each match's Target when both 21 and 31 were used", async () => {
-    const session = ended("mixed", "Mixed night", 1_000_000_000_000);
-    session.matches[1]!.target = 31;
+  it("shows a Winner picked without a Score as Won, and no points total", async () => {
+    const session = ended("picked", "Picked night", 1_000_000_000_000);
+    session.matches[1]!.winner = 1;
     addEndedSession(session);
-    renderAt("/sessions/mixed");
+    renderAt("/sessions/picked");
     await userEvent.click(screen.getByRole("button", { name: "Show matches" }));
     const matches = within(screen.getByRole("list", { name: "Matches" })).getAllByRole("listitem");
-    expect(matches[0]).toHaveTextContent("21 pts");
-    expect(matches[1]).toHaveTextContent("31 pts");
+    expect(matches[0]).toHaveTextContent("21");
+    expect(matches[0]).not.toHaveTextContent("pts");
+    expect(matches[1]).not.toHaveTextContent("No winner");
+    // The row is the header, then Team 1's line, then Team 2's: "Won" sits on Team 2 only.
+    const [, firstTeam, secondTeam] = matches[1]!.querySelectorAll(":scope > div");
+    expect(secondTeam).toHaveTextContent("Won");
+    expect(firstTeam).not.toHaveTextContent("Won");
+    expect(firstTeam).toHaveTextContent("--");
   });
 
   it("redirects an unknown id to the list", () => {

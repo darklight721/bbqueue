@@ -57,8 +57,6 @@ function deviceSession(): Session {
       name: "Local night",
       clubId: null,
       clubName: null,
-      pointSystem: 21,
-      plannedHours: 1,
       courts: 1,
       players: ["A", "B", "C", "D"].map((name) => ({ name, skill: "intermediate" as const })),
     },

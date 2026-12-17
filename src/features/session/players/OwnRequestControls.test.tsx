@@ -68,8 +68,6 @@ async function setup(me: "cat" | "dan" = "cat") {
       name: "Thursday",
       clubId: "c1",
       clubName: "Riverside",
-      pointSystem: 21,
-      plannedHours: 1,
       courts: 1,
       players: Object.entries(accounts).map(([name, accountId]) => ({
         name,

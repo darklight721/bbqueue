@@ -5,7 +5,7 @@
 ## Features
 
 - **Clubs**: keep a roster of Club players, each with a Skill level (Beginner, Intermediate, Advanced).
-- **Sessions**: start a night of play for a Club, choose the number of Courts and a Point system (21 or 31), and add Guests on the fly.
+- **Sessions**: start a night of play for a Club, choose the number of Courts, and add Guests on the fly. At the end of a Match, pick the Team that won, with or without its Score, so any game format fits (badminton to 21, pickleball to 11).
 - **Lineups**: each Idle Court gets a proposed Lineup of four players split into two Teams. Use **Rehash** to get a new Lineup for one Court, or **Rehash all** to redo every Idle Court.
 - **Queues**: build a pair of Teams by hand and move it onto a Court instead of that Court's Lineup.
 - **Matches**: start, time, score, end, or remove Matches. Players can be marked as Sitting out without leaving the Session.

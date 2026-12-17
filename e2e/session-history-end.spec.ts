@@ -11,7 +11,7 @@ import {
 import {
   court,
   lineupOf,
-  openScoreDialog,
+  openEndMatchDialog,
   startSession,
   storedSession,
 } from "./session-helpers.ts";
@@ -24,6 +24,8 @@ interface PlayedMatch {
   b: Pair;
   /** null = ended without a score. */
   score: [number, number] | null;
+  /** A Winner picked without a Score (with a Score, the Winner follows it). */
+  winner?: 0 | 1;
   court?: number;
   seconds?: number;
 }
@@ -56,6 +58,7 @@ function build({ matches = [], active, removed = [], names = NAMES }: Scenario =
       startedAt,
       target: 21,
       endedAt,
+      winner: played.score ? (played.score[0] > played.score[1] ? 0 : 1) : (played.winner ?? null),
       score: played.score,
       status: "ended",
     };
@@ -74,6 +77,7 @@ function build({ matches = [], active, removed = [], names = NAMES }: Scenario =
       startedAt: Date.now() - 120_000,
       target: 21,
       endedAt: null,
+      winner: null,
       score: null,
       status: "active",
     };
@@ -156,14 +160,14 @@ test.describe("History", () => {
     // Newest first.
     const [newest, oldest] = [entries.nth(0), entries.nth(1)];
     await expect(newest).toContainText("Match #2 · Court 2");
-    await expect(newest).toContainText("No score");
+    await expect(newest).toContainText("No winner");
     await expect(newest).toContainText("08:05");
     for (const name of ["Eve", "Fay", "Gus", "Hal"]) await expect(newest).toContainText(name);
     await expect(newest.getByText("Won, ")).toHaveCount(0);
 
     await expect(oldest).toContainText("Match #1 · Court 1");
     await expect(oldest).toContainText("12:34");
-    await expect(oldest).not.toContainText("No score");
+    await expect(oldest).not.toContainText("No winner");
     for (const name of ["Ana", "Ben", "Cat", "Dan"]) await expect(oldest).toContainText(name);
     await expect(oldest.getByText("Won, 21")).toBeVisible();
     await expect(oldest.getByText("15", { exact: true })).toBeVisible();
@@ -174,6 +178,33 @@ test.describe("History", () => {
     await expect(showHistory(page)).toHaveAttribute("aria-expanded", "false");
   });
 
+  test("a Winner picked without a Score shows Won in History", async ({ page }) => {
+    await startSession(page);
+    const one = await lineupOf(court(page, 1));
+    await court(page, 1).getByRole("button", { name: "Start match" }).click();
+    await expect(court(page, 1).getByText("Playing", { exact: true })).toBeVisible();
+
+    const dialog = await openEndMatchDialog(page, 1);
+    await dialog.getByRole("radiogroup", { name: "Who won?" }).getByText(one.b.join(" & ")).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+
+    await showHistory(page).click();
+    const entry = historyList(page).getByRole("listitem").nth(0);
+    await expect(entry).toContainText("Match #1 · Court 1");
+    await expect(entry).not.toContainText("No winner");
+    // The row is the header, then Team 1's line, then Team 2's: Team 2 was picked.
+    const [firstTeam, secondTeam] = [
+      entry.locator(":scope > div").nth(1),
+      entry.locator(":scope > div").nth(2),
+    ];
+    for (const name of one.b) await expect(secondTeam).toContainText(name);
+    await expect(secondTeam.getByText("Won", { exact: true })).toBeVisible();
+    await expect(firstTeam).not.toContainText("Won");
+    await expect(firstTeam).toContainText("--");
+    await expect(entry.getByText(/^\d+$/)).toHaveCount(0);
+  });
+
   test("ending a scored and an unscored match through the UI fills History", async ({ page }) => {
     await startSession(page);
     const one = await lineupOf(court(page, 1));
@@ -182,14 +213,18 @@ test.describe("History", () => {
     await court(page, 2).getByRole("button", { name: "Start match" }).click();
     await expect(court(page, 2).getByText("Playing", { exact: true })).toBeVisible();
 
-    let dialog = await openScoreDialog(page, 1);
-    await dialog.getByRole("textbox", { name: one.a.join(" & "), exact: true }).fill("21");
-    await dialog.getByRole("textbox", { name: one.b.join(" & "), exact: true }).fill("15");
+    let dialog = await openEndMatchDialog(page, 1);
+    await dialog
+      .getByRole("textbox", { name: `${one.a.join(" & ")} score`, exact: true })
+      .fill("21");
+    await dialog
+      .getByRole("textbox", { name: `${one.b.join(" & ")} score`, exact: true })
+      .fill("15");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
 
-    dialog = await openScoreDialog(page, 2);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    dialog = await openEndMatchDialog(page, 2);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(dialog).toBeHidden();
 
     await expect(historyRegion(page).getByText("2 matches")).toBeVisible();
@@ -198,7 +233,7 @@ test.describe("History", () => {
     await expect(entries).toHaveCount(2);
 
     await expect(entries.nth(0)).toContainText("Match #2 · Court 2");
-    await expect(entries.nth(0)).toContainText("No score");
+    await expect(entries.nth(0)).toContainText("No winner");
     for (const name of [...two.a, ...two.b]) await expect(entries.nth(0)).toContainText(name);
 
     await expect(entries.nth(1)).toContainText("Match #1 · Court 1");
@@ -269,7 +304,7 @@ test.describe("End session", () => {
     await expect(page.getByRole("link", { name: "Past sessions" })).toHaveCount(0);
   });
 
-  test("a match in progress is mentioned, then ended without a score and counted", async ({
+  test("a match in progress is mentioned, then ended without a winner and counted", async ({
     page,
   }) => {
     await openSeeded(page, { ...TWO_MATCHES, active: { a: ["Ivy", "Jon"], b: ["Ana", "Ben"] } });
@@ -277,7 +312,7 @@ test.describe("End session", () => {
 
     const dialog = await endSessionViaDialog(page);
     await expect(dialog).toHaveAccessibleDescription(
-      "1 match in progress will be ended without a score.",
+      "1 match in progress will be ended without a winner.",
     );
     await dialog.getByRole("button", { name: "End session" }).click();
     await expect(page).toHaveURL(/\/sessions\/[^/]+\/summary$/);
@@ -304,6 +339,7 @@ test.describe("End session", () => {
       startedAt: Date.now() - 60_000,
       target: 21,
       endedAt: null,
+      winner: null,
       score: null,
       status: "active",
     };
@@ -314,7 +350,7 @@ test.describe("End session", () => {
 
     const dialog = await endSessionViaDialog(page);
     await expect(dialog).toHaveAccessibleDescription(
-      "2 matches in progress will be ended without a score.",
+      "2 matches in progress will be ended without a winner.",
     );
     await dialog.getByRole("button", { name: "Cancel" }).click();
   });
@@ -409,8 +445,8 @@ test.describe("Court names in History", () => {
 
   const playOneMatch = async (page: Page, number: number) => {
     await court(page, number).getByRole("button", { name: "Start match" }).click();
-    const dialog = await openScoreDialog(page, number);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    const dialog = await openEndMatchDialog(page, number);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(court(page, number).getByText("Idle", { exact: true })).toBeVisible();
   };
 

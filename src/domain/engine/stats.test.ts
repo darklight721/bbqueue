@@ -56,10 +56,9 @@ describe("playerStats", () => {
     expect(stats.get("p6")!.wait).toBe(0);
   });
 
-  it("uses the 30-minute window for 31-point Sessions", () => {
-    const base = { players: playersNamed(6), matches: [m1, m2, m3] };
-    expect(allPlayerStats(session({ ...base, pointSystem: 21 }), T0).get("p1")!.recent).toBe(1);
-    expect(allPlayerStats(session({ ...base, pointSystem: 31 }), T0).get("p1")!.recent).toBe(2);
+  it("uses the 15-minute Fairness window for every Session", () => {
+    const s = session({ players: playersNamed(6), matches: [m1, m2, m3] });
+    expect(allPlayerStats(s, T0).get("p1")!.recent).toBe(1);
   });
 
   it("counts only Matches started after a Sitting-out reset", () => {
@@ -185,8 +184,6 @@ describe("met", () => {
         name: "S",
         clubId: null,
         clubName: null,
-        pointSystem: 21,
-        plannedHours: 2,
         courts: 1,
         players: ["A", "B", "C", "D"].map((name) => ({ name, skill: "intermediate" as const })),
       },

@@ -24,8 +24,6 @@ function makeSession(name = "Thursday"): Session {
       name,
       clubId: "c1",
       clubName: "Riverside",
-      pointSystem: 21,
-      plannedHours: 1,
       courts: 1,
       players: ["Ana", "Ben", "Cat", "Dan"].map((player) => ({
         name: player,

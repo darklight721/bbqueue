@@ -105,7 +105,7 @@ export function SessionProvider({
       run,
       notify,
       startMatch: (courtId) => run((s, ctx) => startMatch(s, courtId, ctx)),
-      endMatch: (matchId, score) => run((s, ctx) => endMatch(s, matchId, score, ctx)),
+      endMatch: (matchId, outcome) => run((s, ctx) => endMatch(s, matchId, outcome, ctx)),
       removeMatch: (matchId) => run((s, ctx) => removeMatch(s, matchId, ctx)),
       rehashCourt: (courtId) => run((s, ctx) => rehashCourt(s, courtId, ctx)),
       rehashAll: () => run((s, ctx) => rehashAll(s, ctx)),

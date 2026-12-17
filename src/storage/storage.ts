@@ -186,7 +186,7 @@ export function saveSharedClubs(clubs: Club[]): void {
 }
 
 export function loadSession(): Session | null {
-  // `parseSession` also fills in what older saves lack: a Match's Target and the Club's name.
+  // `parseSession` also fills in what older saves lack, such as a Match's Winner and the Club's name.
   return read(SESSION_KEY, parseSession);
 }
 

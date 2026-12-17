@@ -13,7 +13,7 @@ import {
 import {
   court,
   lineupOf,
-  openScoreDialog,
+  openEndMatchDialog,
   playersOf,
   startSession,
   storedSession,
@@ -174,8 +174,8 @@ test.describe("Sit out / Back in", () => {
     // Still playing: the match is untouched.
     await expect(court(page, 1).getByText("Playing", { exact: true })).toBeVisible();
 
-    const dialog = await openScoreDialog(page, 1);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    const dialog = await openEndMatchDialog(page, 1);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(dialog).toBeHidden();
 
     await expect(row(page, "ana").getByText("Sitting out", { exact: true })).toBeVisible();
@@ -464,8 +464,8 @@ test.describe("Add players", () => {
     const benId = session.players.find((player) => player.name === "Ben")!.id;
 
     // Give Ben a played match, then remove him (not on court any more).
-    const dialog = await openScoreDialog(page, 1);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    const dialog = await openEndMatchDialog(page, 1);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(dialog).toBeHidden();
     await expect(row(page, "Ben").getByText("1 played")).toBeVisible();
 
@@ -761,8 +761,8 @@ test.describe("Players sort", () => {
     ]);
 
     // Court 1's four players now have 1 played, so they go last.
-    const dialog = await openScoreDialog(page, 1);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    const dialog = await openEndMatchDialog(page, 1);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(dialog).toBeHidden();
     await region.getByText("Plays", { exact: true }).click();
     const names = await rowNames(page);
@@ -796,6 +796,7 @@ test.describe("Fixed partners", () => {
       startedAt: Date.now() - 30 * 60_000,
       target: 21,
       endedAt: Date.now() - 20 * 60_000,
+      winner: null,
       score: null,
       status: "ended",
     };

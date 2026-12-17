@@ -1,7 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { CollapseToggle } from "../../../components/CollapseToggle.tsx";
 import { MatchList, MatchRow } from "../../../components/MatchRow.tsx";
-import { usesMixedTargets } from "../../../components/matchTargets.ts";
 import { formatDuration } from "../clock.ts";
 import { useSessionView } from "../context.ts";
 import { SectionHeader } from "../SectionHeader.tsx";
@@ -37,8 +36,6 @@ export function HistorySection({
     [session.matches],
   );
   const count = ended.length;
-  // Points are only worth showing once the Session has used both 21 and 31.
-  const showPoints = usesMixedTargets(ended);
 
   return (
     <section aria-labelledby={HEADING_ID} className="flex flex-col gap-3">
@@ -72,7 +69,6 @@ export function HistorySection({
               duration={
                 match.endedAt !== null ? formatDuration(match.endedAt - match.startedAt) : ""
               }
-              showTarget={showPoints}
               playerById={playerById}
             />
           ))}

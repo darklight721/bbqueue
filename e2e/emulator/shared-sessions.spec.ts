@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { court } from "../session-helpers.ts";
-import { endMatchWithoutScore, startSession, twoPeople, watchFromHome } from "./sessions.ts";
+import {
+  endMatchWithPickedWinner,
+  endMatchWithoutWinner,
+  startSession,
+  twoPeople,
+  watchFromHome,
+} from "./sessions.ts";
 
 // Two people on the Firebase emulators: Roy (Organizer, and Session host) and Ana (a Player).
 
@@ -35,9 +41,17 @@ test.describe("Shared active session between two people", () => {
     await expect(court(anaPage, 1).getByText("Playing", { exact: true })).toBeVisible();
     await expect(anaPage.getByRole("button", { name: /End match|Remove match/ })).toHaveCount(0);
 
-    await endMatchWithoutScore(page);
+    // The host picks a Winner without a Score; the Player sees it in History.
+    await endMatchWithPickedWinner(page);
     await expect(court(anaPage, 1).getByText("Idle", { exact: true })).toBeVisible();
     await expect(anaPage.getByText("1 match", { exact: true })).toBeVisible();
+    await anaPage.getByRole("button", { name: "Show history" }).click();
+    const entry = anaPage
+      .getByRole("list", { name: "Match history" })
+      .getByRole("listitem")
+      .first();
+    await expect(entry.getByText("Won", { exact: true })).toBeVisible();
+    await expect(entry).not.toContainText("No winner");
 
     // The Club screen, too, offers Roy the running Session instead of a second one.
     await page.goto("/clubs");
@@ -209,7 +223,7 @@ test.describe("Shared active session between two people", () => {
     await context.setOffline(true);
     await court(page, 1).getByRole("button", { name: "Start match" }).click();
     await expect(court(page, 1).getByText("Playing", { exact: true })).toBeVisible();
-    await endMatchWithoutScore(page);
+    await endMatchWithoutWinner(page);
     await expect(page.getByText("1 match", { exact: true })).toBeVisible();
     await page.waitForTimeout(2000);
     // Meanwhile the Player's copy is as it was.
@@ -260,7 +274,7 @@ test.describe("Shared active session between two people", () => {
     await startSession(page, club);
     await watchFromHome(anaPage);
     await court(page, 1).getByRole("button", { name: "Start match" }).click();
-    await endMatchWithoutScore(page);
+    await endMatchWithoutWinner(page);
 
     await page.getByRole("button", { name: "End session" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();

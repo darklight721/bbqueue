@@ -82,16 +82,12 @@ describe("newSession helpers", () => {
         { id: "g2", name: "Eve", skill: "beginner", saveToClub: false },
       ],
       courts: 2,
-      hours: 2,
-      pointSystem: 31,
       newId: () => `new-${next++}`,
     });
     expect(plan.input).toEqual({
       name: "Thu night",
       clubId: "r",
       clubName: "r",
-      pointSystem: 31,
-      plannedHours: 2,
       courts: 2,
       players: [
         { name: "Amy", skill: "intermediate", clubPlayerId: "r-1" },
@@ -116,8 +112,6 @@ describe("newSession helpers", () => {
       checkedIds: new Set(),
       guests: [{ id: "g", name: "Eve", skill: "beginner", saveToClub: true }],
       courts: 1,
-      hours: 1,
-      pointSystem: 21,
       newId: () => "id",
     });
     expect(plan.clubs).toBeNull();
@@ -147,8 +141,6 @@ describe("newSession helpers", () => {
       checkedIds: new Set(["a", "b"]),
       guests: [{ id: "g", name: "Eve", skill: "beginner", saveToClub: false }],
       courts: 1,
-      hours: 1,
-      pointSystem: 21,
       newId: () => "id",
     });
     expect(plan.input.players).toEqual([

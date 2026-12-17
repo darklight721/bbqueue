@@ -13,8 +13,6 @@ function create(): Session {
       name: "S",
       clubId: "c1",
       clubName: "Club",
-      pointSystem: 21,
-      plannedHours: 2,
       courts: 1,
       players: ["P1", "P2", "P3", "P4", "P5", "P6"].map((name) => ({
         name,

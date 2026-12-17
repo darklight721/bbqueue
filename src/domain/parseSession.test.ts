@@ -63,6 +63,44 @@ describe("parseSession", () => {
     expect(parseSession(viaJson(real))).toEqual(real);
   });
 
+  it("reads a Session without a Point system or planned hours, and writes the placeholders (ADR-0012)", () => {
+    const data = viaJson(played()) as Record<string, unknown>;
+    delete data.pointSystem;
+    delete data.plannedHours;
+    for (const m of data.matches as Record<string, unknown>[]) delete m.target;
+    const parsed = parseSession(data);
+    expect(parsed).toMatchObject({ pointSystem: 21, plannedHours: 2 });
+    expect(parsed?.matches[0]?.target).toBe(21);
+  });
+
+  it("reads an older 31-point Session as the 21 placeholder", () => {
+    const data = viaJson(played()) as Record<string, unknown>;
+    data.pointSystem = 31;
+    data.plannedHours = 3;
+    (data.matches as Record<string, unknown>[])[0]!.target = 31;
+    const parsed = parseSession(data);
+    expect(parsed).toMatchObject({ pointSystem: 21, plannedHours: 2 });
+    expect(parsed?.matches[0]?.target).toBe(21);
+  });
+
+  it("gives a Match saved before Winners existed the Winner from its Score", () => {
+    const data = viaJson(played()) as { matches: Record<string, unknown>[] };
+    delete data.matches[0]!.winner;
+    expect(parseSession(data)?.matches[0]).toMatchObject({ winner: 0, score: [21, 10] });
+  });
+
+  it("keeps a Winner picked without a Score, and lets a Score overrule a Winner that disagrees", () => {
+    const data = viaJson(played()) as { matches: Record<string, unknown>[] };
+    data.matches[0]!.score = null;
+    data.matches[0]!.winner = 1;
+    expect(parseSession(data)?.matches[0]).toMatchObject({ winner: 1, score: null });
+    data.matches[0]!.score = [21, 10];
+    expect(parseSession(data)?.matches[0]).toMatchObject({ winner: 0, score: [21, 10] });
+    data.matches[0]!.score = null;
+    data.matches[0]!.winner = 7;
+    expect(parseSession(data)?.matches[0]).toMatchObject({ winner: null, score: null });
+  });
+
   it("fills in what older saves lack: the Club's name and a Match's Target", () => {
     const old = viaJson(played()) as Record<string, unknown>;
     delete old.clubName;
@@ -178,7 +216,6 @@ describe("parseSession", () => {
           },
         ]),
     ],
-    ["a Point system that isn't 21 or 31", (s) => (s.pointSystem = 15)],
     ["a start time that isn't finite", (s) => (s.startedAt = null)],
     ["streak resets that aren't numbers", (s) => (s.streakResetAt = { a: "now" })],
     ["a Club name that is a number", (s) => (s.clubName = 3)],
@@ -198,6 +235,25 @@ describe("parseEndedSession", () => {
 
   it("accepts a real Ended session as it is", () => {
     expect(parseEndedSession(viaJson(real()))).toEqual(real());
+  });
+
+  it("reads an Ended session without a Point system, Targets or Winners (ADR-0012)", () => {
+    const data = viaJson(real()) as Record<string, unknown>;
+    delete data.pointSystem;
+    for (const m of data.matches as Record<string, unknown>[]) {
+      delete m.target;
+      delete m.winner;
+    }
+    const parsed = parseEndedSession(data);
+    expect(parsed?.pointSystem).toBe(21);
+    expect(parsed?.matches[0]).toMatchObject({ target: 21, winner: 0, score: [21, 10] });
+  });
+
+  it("keeps a Winner picked without a Score in an Ended session", () => {
+    const data = viaJson(real()) as { matches: Record<string, unknown>[] };
+    data.matches[0]!.score = null;
+    data.matches[0]!.winner = 1;
+    expect(parseEndedSession(data)?.matches[0]).toMatchObject({ winner: 1, score: null });
   });
 
   it("fills in Court names for older Ended sessions", () => {

@@ -18,8 +18,6 @@ function makeSession(options: { players?: number; courts?: number } = {}): Sessi
       name: "Thursday",
       clubId: null,
       clubName: null,
-      pointSystem: 21,
-      plannedHours: 2,
       courts: options.courts ?? 2,
       players: NAMES.slice(0, options.players ?? 8).map((name) => ({
         name,
@@ -72,11 +70,11 @@ describe("SessionScreen", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Past sessions" })).toBeInTheDocument();
   });
 
-  it("shows the Session name and Point system in the top bar", () => {
+  it("shows the Session name in the top bar, with no Point system", () => {
     setSession(makeSession());
     renderAt();
     expect(screen.getByRole("heading", { level: 1, name: "Thursday" })).toBeInTheDocument();
-    expect(screen.getByText("21 pts")).toBeInTheDocument();
+    expect(screen.queryByText(/pts/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
   });
 
@@ -156,37 +154,60 @@ describe("SessionScreen", () => {
     expect(timer).toHaveTextContent("01:05");
   });
 
-  it("validates the score before ending a match", async () => {
-    setSession(busySession());
-    renderAt();
+  /** The two Teams' labels in the End match dialog, e.g. "Ana & Ben". */
+  function teamLabels(): [string, string] {
     const match = getSession()!.matches[0]!;
     const byId = new Map(getSession()!.players.map((p) => [p.id, p.name]));
-    const labelA = match.teams[0].map((id) => byId.get(id)).join(" & ");
-    const labelB = match.teams[1].map((id) => byId.get(id)).join(" & ");
+    const label = (team: readonly string[]) => team.map((id) => byId.get(id)).join(" & ");
+    return [label(match.teams[0]), label(match.teams[1])];
+  }
 
+  it("ends a match with a Winner picked without a Score", async () => {
+    setSession(busySession());
+    renderAt();
+    const [labelA] = teamLabels();
     await userEvent.click(court(1).getByRole("button", { name: "End match" }));
     const dialog = within(screen.getByRole("dialog", { name: "End match — Court 1" }));
-    const a = dialog.getByRole("textbox", { name: labelA });
-    const b = dialog.getByRole("textbox", { name: labelB });
-    expect(a).toHaveAttribute("inputmode", "numeric");
-    // Focus lands on the title, not a score field, so a phone keyboard doesn't pop up
-    // over the sheet; the user taps a field when ready.
-    expect(a).not.toHaveFocus();
+    // Focus lands on the title, not a field, so a phone keyboard doesn't pop up over the sheet.
     expect(dialog.getByRole("heading", { name: "End match — Court 1" })).toHaveFocus();
+    const group = within(dialog.getByRole("radiogroup", { name: "Who won?" }));
+    expect(group.getAllByRole("radio").every((radio) => !(radio as HTMLInputElement).checked)).toBe(
+      true,
+    );
+
+    await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+    expect(dialog.getByText("Pick who won, or end without a winner.")).toBeInTheDocument();
+    expect(getSession()!.matches[0]!.status).toBe("active");
+
+    await userEvent.click(group.getByRole("radio", { name: labelA }));
+    expect(dialog.queryByText("Pick who won, or end without a winner.")).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(getSession()!.matches[0]).toMatchObject({ status: "ended", winner: 0, score: null });
+    expect(court(1).getByText("Idle")).toBeInTheDocument();
+  });
+
+  it("validates the Score, which needs no points total and picks the Winner", async () => {
+    setSession(busySession());
+    renderAt();
+    const [labelA, labelB] = teamLabels();
+    await userEvent.click(court(1).getByRole("button", { name: "End match" }));
+    const dialog = within(screen.getByRole("dialog", { name: "End match — Court 1" }));
+    const a = dialog.getByRole("textbox", { name: `${labelA} score` });
+    const b = dialog.getByRole("textbox", { name: `${labelB} score` });
+    expect(a).toHaveAttribute("inputmode", "numeric");
+    expect(a).not.toHaveFocus();
+    expect(dialog.getByText("(optional)")).toBeInTheDocument();
+    expect(dialog.queryByText(/at least/)).not.toBeInTheDocument();
 
     const save = dialog.getByRole("button", { name: "Save" });
+    await userEvent.type(a, "11");
     await userEvent.click(save);
-    expect(dialog.getByText("Enter both scores, or end without a score.")).toBeInTheDocument();
+    expect(dialog.getByText("Enter both scores, or leave both empty.")).toBeInTheDocument();
 
-    await userEvent.type(a, "21");
-    await userEvent.type(b, "21");
+    await userEvent.type(b, "11");
     expect(dialog.getByText("Scores can't be level. One team has to win.")).toBeInTheDocument();
-
-    await userEvent.clear(a);
-    await userEvent.type(a, "15");
-    await userEvent.clear(b);
-    await userEvent.type(b, "10");
-    expect(dialog.getByText("The winning team needs at least 21 points.")).toBeInTheDocument();
 
     await userEvent.clear(a);
     await userEvent.type(a, "21.5");
@@ -197,32 +218,46 @@ describe("SessionScreen", () => {
     expect(dialog.getByText("Scores can't be negative.")).toBeInTheDocument();
     expect(getSession()!.matches[0]!.status).toBe("active");
 
+    // 9–11 is a valid pickleball Score: the choice moves to the Team with more points.
     await userEvent.clear(a);
-    await userEvent.type(a, "21");
+    await userEvent.type(a, "9");
+    expect(dialog.getByRole("radio", { name: labelB })).toBeChecked();
     await userEvent.click(save);
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    const ended = getSession()!.matches[0]!;
-    expect(ended.status).toBe("ended");
-    expect(ended.score).toEqual([21, 10]);
-    expect(court(1).getByText("Idle")).toBeInTheDocument();
-    expect(court(1).getByRole("button", { name: "Start match" })).toBeEnabled();
+    expect(getSession()!.matches[0]).toMatchObject({ status: "ended", winner: 1, score: [9, 11] });
   });
 
-  it("ends a match without a score", async () => {
+  it("refuses a Score that disagrees with the picked Winner", async () => {
+    setSession(busySession());
+    renderAt();
+    const [labelA, labelB] = teamLabels();
+    await userEvent.click(court(1).getByRole("button", { name: "End match" }));
+    const dialog = within(screen.getByRole("dialog", { name: "End match — Court 1" }));
+    await userEvent.type(dialog.getByRole("textbox", { name: `${labelA} score` }), "11");
+    await userEvent.type(dialog.getByRole("textbox", { name: `${labelB} score` }), "4");
+    expect(dialog.getByRole("radio", { name: labelA })).toBeChecked();
+    await userEvent.click(dialog.getByRole("radio", { name: labelB }));
+    await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+    expect(dialog.getByText("The score and the winner don't match.")).toBeInTheDocument();
+    expect(getSession()!.matches[0]!.status).toBe("active");
+  });
+
+  it("ends a match without a winner", async () => {
     setSession(busySession());
     renderAt();
     await userEvent.click(court(1).getByRole("button", { name: "End match" }));
-    await userEvent.click(screen.getByRole("button", { name: "End without score" }));
+    await userEvent.click(screen.getByRole("button", { name: "End without winner" }));
     const ended = getSession()!.matches[0]!;
     expect(ended.status).toBe("ended");
+    expect(ended.winner).toBeNull();
     expect(ended.score).toBeNull();
     expect(
       within(screen.getByRole("region", { name: "Players" })).getAllByText("1 played"),
     ).toHaveLength(4);
   });
 
-  it("cancels the score dialog without changes", async () => {
+  it("cancels the End match dialog without changes", async () => {
     setSession(busySession());
     renderAt();
     await userEvent.click(court(1).getByRole("button", { name: "End match" }));
@@ -319,7 +354,7 @@ describe("SessionScreen", () => {
     );
     resetStoreForTests();
     await userEvent.click(court(1).getByRole("button", { name: "End match" }));
-    await userEvent.click(screen.getByRole("button", { name: "End without score" }));
+    await userEvent.click(screen.getByRole("button", { name: "End without winner" }));
     expect(screen.getByRole("status")).toHaveTextContent("That match has already ended.");
   });
 });

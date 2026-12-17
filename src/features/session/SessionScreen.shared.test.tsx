@@ -39,8 +39,6 @@ function runningSession(): Session {
       name: "Thursday",
       clubId: "c1",
       clubName: "Riverside",
-      pointSystem: 21,
-      plannedHours: 2,
       courts: 2,
       players: NAMES.map((name) => ({ name, skill: "intermediate" as const })),
     },
@@ -142,10 +140,8 @@ describe("The Session screen for somebody who isn't the Session host", () => {
       expect(buttons.filter((label) => pattern.test(label ?? ""))).toEqual([]);
     }
     expect(screen.queryByRole("textbox", { name: "Player name" })).not.toBeInTheDocument();
-    // The Point system is shown, but can't be opened.
-    expect(screen.getByText("21 pts")).toBeInTheDocument();
     expect(screen.getByText("Live")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /pts/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/pts/)).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "End session" })).not.toBeInTheDocument();
   });
 

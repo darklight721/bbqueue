@@ -487,6 +487,7 @@ function playedBy(
         target: 21,
         startedAt: startedAt + 1_000,
         endedAt: startedAt + 600_000,
+        winner: 0,
         score: [21, 15],
       },
     ],

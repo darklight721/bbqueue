@@ -12,7 +12,7 @@ import { waitingText } from "./courtLevelsText.ts";
 import { MatchTimer } from "./MatchTimer.tsx";
 import { RehashBlockedSheet, type RehashBlock } from "./RehashBlockedSheet.tsx";
 import { RehashChoiceSheet } from "./RehashChoiceSheet.tsx";
-import { ScoreDialog } from "./ScoreDialog.tsx";
+import { EndMatchDialog } from "./EndMatchDialog.tsx";
 
 /** One Court: Busy (solid header, live timer, End match) or Idle (Lineup, Start match). */
 export function CourtCard({ court }: { court: Court }) {
@@ -24,7 +24,7 @@ export function CourtCard({ court }: { court: Court }) {
 }
 
 function BusyCourt({ court, match }: { court: Court; match: Match }) {
-  const { session, playerById, readOnly } = useSessionView();
+  const { playerById, readOnly } = useSessionView();
   const actions = useSessionActions();
   const headingId = useId();
   const [scoring, setScoring] = useState(false);
@@ -49,13 +49,6 @@ function BusyCourt({ court, match }: { court: Court; match: Match }) {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-xs font-bold tracking-wider uppercase">
             <span className="size-2 animate-pulse rounded-full bg-volt" aria-hidden="true" />
             Playing
-            {/* Only when this match started under a different point system than the current one. */}
-            {match.target !== session.pointSystem ? (
-              <span className="whitespace-nowrap text-volt">
-                to {match.target}
-                <span className="sr-only"> points</span>
-              </span>
-            ) : null}
           </span>
           <MatchTimer
             startedAt={match.startedAt}
@@ -88,15 +81,14 @@ function BusyCourt({ court, match }: { court: Court; match: Match }) {
         </div>
       )}
 
-      <ScoreDialog
+      <EndMatchDialog
         open={scoring}
         courtName={court.name}
         teamLabels={[teamNames(match.teams[0], playerById), teamNames(match.teams[1], playerById)]}
-        pointSystem={match.target}
-        onSave={(score) => {
-          if (actions.endMatch(match.id, score)) setScoring(false);
+        onSave={(outcome) => {
+          if (actions.endMatch(match.id, outcome)) setScoring(false);
         }}
-        onEndWithoutScore={() => {
+        onEndWithoutWinner={() => {
           if (actions.endMatch(match.id, null)) setScoring(false);
         }}
         onCancel={() => setScoring(false)}

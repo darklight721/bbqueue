@@ -48,6 +48,7 @@ function ended(
         target: 21,
         startedAt: endedAt - 3_000_000,
         endedAt: endedAt - 2_000_000,
+        winner: 0,
         score: [21, 10],
       },
     ],

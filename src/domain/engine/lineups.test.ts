@@ -110,9 +110,8 @@ describe("fairness", () => {
   });
 
   // Group A played 20 min ago once; group B played three times 60–90 min ago.
-  const history = (pointSystem: 21 | 31) =>
+  const history = () =>
     session({
-      pointSystem,
       players: playersNamed(8),
       matches: [
         match({
@@ -158,22 +157,10 @@ describe("fairness", () => {
       ],
     });
 
-  it("uses a 15 minute window for 21 points: the 20-minute-old match does not count", () => {
+  it("uses a 15 minute Fairness window: the 20-minute-old match does not count", () => {
     for (const seed of seeds) {
       // Nobody has a recent match, so fewest total (group A: 1 vs group B: 3) decides.
-      expect(lineupSet(fill(history(21), makeCtx(seed)), 1)).toEqual(["p1", "p2", "p3", "p4"]);
-    }
-  });
-
-  it("uses a 30 minute window for 31 points: the 20-minute-old match counts", () => {
-    // Group A now has 1 recent Match and group B none: that is a one-Match difference, so
-    // neither group is owed a place before the other and Mixing decides (ADR-0009). In the
-    // 21-point case above, A is owed a place (2 fewer overall, same window count).
-    for (const seed of seeds) {
-      const picked = lineupSet(fill(history(31), makeCtx(seed)), 1);
-      expect(picked).not.toEqual(["p1", "p2", "p3", "p4"]);
-      expect(picked.some((id) => ["p1", "p2", "p3", "p4"].includes(id))).toBe(true);
-      expect(picked.some((id) => ["p5", "p6", "p7", "p8"].includes(id))).toBe(true);
+      expect(lineupSet(fill(history(), makeCtx(seed)), 1)).toEqual(["p1", "p2", "p3", "p4"]);
     }
   });
 });

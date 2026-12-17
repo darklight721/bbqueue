@@ -49,8 +49,6 @@ describe("Adding a player to a running Session of a Shared club", () => {
         name: "Thursday",
         clubId: "club-1",
         clubName: "Riverside",
-        pointSystem: 21,
-        plannedHours: 2,
         courts: 1,
         players: ["Ana", "Ben", "Cat", "Dan"].map((name) => ({
           name,

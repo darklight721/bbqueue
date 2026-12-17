@@ -28,8 +28,6 @@ function makeSession(players: number, courts: number): Session {
       name: "Thursday",
       clubId: null,
       clubName: null,
-      pointSystem: 21,
-      plannedHours: 2,
       courts,
       players: NAMES.slice(0, players).map((name) => ({ name, skill: "intermediate" as const })),
     },

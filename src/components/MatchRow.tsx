@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { PointSystem, SkillLevel, Team } from "../domain/types.ts";
+import type { Side, SkillLevel, Team } from "../domain/types.ts";
 import { SkillBadge } from "./SkillBadge.tsx";
 
 /** The bits of a player a match row needs. */
@@ -12,7 +12,7 @@ export interface MatchRowData {
   number: number | null;
   courtName: string;
   teams: [Team, Team];
-  target: PointSystem;
+  winner: Side | null;
   score: [number, number] | null;
 }
 
@@ -41,23 +41,22 @@ export function MatchList({
 }
 
 /**
- * One Ended match: "Match #n · <Court name>", both Teams with Skill, the score (or "--" per Team when unscored)
- * and how long it took. The Target is shown only when `showTarget` (both 21 and 31 were used).
+ * One Ended match: "Match #n · <Court name>", both Teams with Skill, and how long it took. Each
+ * Team shows its points; with a Winner but no Score the Winner shows "Won" and the other "--";
+ * with neither, both show "--".
  */
 export function MatchRow({
   match,
   duration,
-  showTarget,
   playerById,
 }: {
   match: MatchRowData;
   /** Already formatted, e.g. "12:34". */
   duration: string;
-  showTarget: boolean;
   playerById: ReadonlyMap<string, MatchRowPlayer>;
 }) {
   const score = match.score;
-  const winner = score ? (score[0] > score[1] ? 0 : 1) : null;
+  const winner = match.winner;
 
   return (
     <li className="flex flex-col gap-1 border-b border-base-300 px-4 py-3 last:border-b-0 md:odd:border-r">
@@ -65,12 +64,6 @@ export function MatchRow({
         <span className="font-display text-lg leading-none font-bold uppercase">
           Match #{match.number} · {match.courtName}
         </span>
-        {showTarget ? (
-          <span className="self-center rounded-full border-[1.5px] border-base-content/25 px-2 py-px text-xs font-bold whitespace-nowrap text-base-content/70">
-            <span aria-hidden="true">{match.target} pts</span>
-            <span className="sr-only">{match.target} points</span>
-          </span>
-        ) : null}
         <span className="ml-auto text-base-content/60 tabular-nums">
           <span className="sr-only">Duration </span>
           {duration}
@@ -88,14 +81,14 @@ export function MatchRow({
         outcome={outcome(winner, 1)}
         playerById={playerById}
       />
-      {score === null ? <p className="sr-only">No score</p> : null}
+      {winner === null ? <p className="sr-only">No winner</p> : null}
     </li>
   );
 }
 
 type Outcome = "won" | "lost" | "none";
 
-function outcome(winner: 0 | 1 | null, team: 0 | 1): Outcome {
+function outcome(winner: Side | null, team: Side): Outcome {
   if (winner === null) return "none";
   return winner === team ? "won" : "lost";
 }
@@ -140,6 +133,10 @@ function TeamLine({
         >
           {outcome === "won" ? <span className="sr-only">Won, </span> : null}
           <span>{score}</span>
+        </span>
+      ) : outcome === "won" ? (
+        <span className="min-w-10 text-right font-display text-2xl leading-none font-bold tracking-wider text-primary uppercase">
+          Won
         </span>
       ) : (
         <span

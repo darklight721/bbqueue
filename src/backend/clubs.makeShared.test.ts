@@ -47,8 +47,6 @@ beforeEach(async () => {
       name: "Tonight",
       clubId: "c1",
       clubName: "Garage",
-      pointSystem: 21,
-      plannedHours: 1,
       courts: 1,
       players: garage.players.map((p) => ({ name: p.name, skill: p.skill, clubPlayerId: p.id })),
     },

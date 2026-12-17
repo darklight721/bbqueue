@@ -93,7 +93,7 @@ export function TopWinners({ winners }: { winners: readonly TopWinner[] }) {
       </h2>
       {winners.length === 0 ? (
         <p className="animate-rise rounded-box border-[1.5px] border-dashed border-base-300 px-4 py-6 text-center text-base-content/70">
-          No scored matches
+          No match had a winner
         </p>
       ) : (
         <ol className="flex flex-col gap-2">

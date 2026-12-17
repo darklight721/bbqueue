@@ -9,7 +9,7 @@ import {
   seedStorage,
 } from "./fixtures.ts";
 import { addPlayers, createClubFromSheet } from "./club-helpers.ts";
-import { court, lineupOf, openScoreDialog, storedSession } from "./session-helpers.ts";
+import { court, lineupOf, openEndMatchDialog, storedSession } from "./session-helpers.ts";
 
 const stat = (page: Page, label: RegExp) =>
   page
@@ -122,7 +122,7 @@ test.describe("Top winners", () => {
       ),
     );
     await expect(page.getByRole("heading", { level: 2, name: "Top winners" })).toBeVisible();
-    await expect(page.getByText("No scored matches")).toHaveCount(0);
+    await expect(page.getByText("No match had a winner")).toHaveCount(0);
 
     const rows = winnerRows(page);
     await expect(rows).toHaveCount(3);
@@ -189,7 +189,22 @@ test.describe("Top winners", () => {
     await expect(page.getByText("Ben")).toHaveCount(0);
   });
 
-  test("no winners → 'No scored matches'", async ({ page }) => {
+  test("a Winner picked without a Score counts toward Top winners", async ({ page }) => {
+    await openSummary(
+      page,
+      makeEndedSessionFromMatches([
+        { a: ["Ana", "Ben"], b: ["Cat", "Dan"], score: null, winner: 1 },
+        { a: ["Eve", "Fay"], b: ["Gus", "Hal"], score: null },
+      ]),
+    );
+    await expect(page.getByText("No match had a winner")).toHaveCount(0);
+    const rows = winnerRows(page);
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText("Cat");
+    await expect(rows.nth(1)).toContainText("Dan");
+  });
+
+  test("no winners → 'No match had a winner'", async ({ page }) => {
     await openSummary(
       page,
       makeEndedSessionFromMatches([
@@ -197,7 +212,7 @@ test.describe("Top winners", () => {
         { a: ["Eve", "Fay"], b: ["Gus", "Hal"], score: null },
       ]),
     );
-    await expect(page.getByText("No scored matches")).toBeVisible();
+    await expect(page.getByText("No match had a winner")).toBeVisible();
     await expect(page.getByRole("list")).toHaveCount(0);
     await expect(stat(page, /^Matches$/)).toHaveText("2");
     await expect(stat(page, /^Players$/)).toHaveText("8");
@@ -301,14 +316,18 @@ test.describe("Full journey", () => {
     await court(page, 2).getByRole("button", { name: "Start match" }).click();
     await expect(court(page, 2).getByText("Playing", { exact: true })).toBeVisible();
 
-    let dialog = await openScoreDialog(page, 1);
-    await dialog.getByRole("textbox", { name: one.a.join(" & "), exact: true }).fill("21");
-    await dialog.getByRole("textbox", { name: one.b.join(" & "), exact: true }).fill("15");
+    let dialog = await openEndMatchDialog(page, 1);
+    await dialog
+      .getByRole("textbox", { name: `${one.a.join(" & ")} score`, exact: true })
+      .fill("21");
+    await dialog
+      .getByRole("textbox", { name: `${one.b.join(" & ")} score`, exact: true })
+      .fill("15");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
 
-    dialog = await openScoreDialog(page, 2);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    dialog = await openEndMatchDialog(page, 2);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(dialog).toBeHidden();
     await expect(
       page.getByRole("region", { name: "History" }).getByText("2 matches"),
@@ -392,10 +411,10 @@ test.describe("Full journey", () => {
     await expect(matches.nth(0)).toContainText("Match #1 · Court 1");
     await expect(matches.nth(0).getByText("Won, 21")).toBeVisible();
     await expect(matches.nth(0).getByText("15", { exact: true })).toBeVisible();
-    await expect(matches.nth(0)).not.toContainText("No score");
+    await expect(matches.nth(0)).not.toContainText("No winner");
     for (const name of [...one.a, ...one.b]) await expect(matches.nth(0)).toContainText(name);
     await expect(matches.nth(1)).toContainText("Match #2 · Court 2");
-    await expect(matches.nth(1)).toContainText("No score");
+    await expect(matches.nth(1)).toContainText("No winner");
     await expect(page.getByText(/\d+ pts/)).toHaveCount(0);
     // Read-only apart from deleting the whole session (ended-sessions.spec.ts).
     await expect(page.getByRole("button", { name: /delete|remove/i })).toHaveText([

@@ -25,8 +25,6 @@ function create(players: number, courts: number, seed: number) {
       name: "S",
       clubId: null,
       clubName: null,
-      pointSystem: 21,
-      plannedHours: 2,
       courts,
       players: Array.from({ length: players }, (_, i) => ({
         name: `P${i + 1}`,

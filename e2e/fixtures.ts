@@ -182,7 +182,7 @@ type Pair = [string, string];
  * appear in a match (plus `extraPlayers`, for tests that only need a player count).
  */
 export function makeEndedSessionFromMatches(
-  rows: { a: Pair; b: Pair; score: [number, number] | null; court?: number }[],
+  rows: { a: Pair; b: Pair; score: [number, number] | null; winner?: 0 | 1; court?: number }[],
   overrides: Partial<EndedSession> & { skills?: Record<string, SkillLevel> } = {},
 ): EndedSession {
   const { skills = {}, ...rest } = overrides;
@@ -195,6 +195,8 @@ export function makeEndedSessionFromMatches(
     target: 21,
     startedAt: startedAt + index * 15 * 60_000,
     endedAt: startedAt + index * 15 * 60_000 + 10 * 60_000,
+    // A Score names its Winner; without one, `winner` is a Winner picked with no Score.
+    winner: row.score ? (row.score[0] > row.score[1] ? 0 : 1) : (row.winner ?? null),
     score: row.score,
   }));
   const names = [...new Set(rows.flatMap((row) => [...row.a, ...row.b]))];
@@ -312,6 +314,7 @@ export function makeMidMatchSession(options: {
     startedAt: options.startedAt,
     target: 21,
     endedAt: null,
+    winner: null,
     score: null,
     status: "active",
   };

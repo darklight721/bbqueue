@@ -1,4 +1,4 @@
-import type { EndedSession, Session } from "../types.ts";
+import { LEGACY_POINT_SYSTEM, type EndedSession, type Session } from "../types.ts";
 import { matchPlayerIds } from "./stats.ts";
 
 /**
@@ -23,7 +23,7 @@ export function toEndedSession(session: Session, endedAt: number): EndedSession 
     name: session.name,
     clubId: session.clubId,
     clubName: session.clubName,
-    pointSystem: session.pointSystem,
+    pointSystem: LEGACY_POINT_SYSTEM,
     startedAt: session.startedAt,
     endedAt,
     players: session.players
@@ -39,9 +39,10 @@ export function toEndedSession(session: Session, endedAt: number): EndedSession 
       courtNumber: match.courtNumber,
       courtName: match.courtName,
       teams: match.teams,
-      target: match.target,
+      target: LEGACY_POINT_SYSTEM,
       startedAt: match.startedAt,
       endedAt: match.endedAt ?? endedAt,
+      winner: match.winner,
       score: match.score,
     })),
   };

@@ -18,8 +18,6 @@ function makeSession(): Session {
       name: "Thursday",
       clubId: "c1",
       clubName: "Riverside",
-      pointSystem: 21,
-      plannedHours: 1,
       courts: 1,
       players: [
         { name: "Roy", skill: "intermediate" },

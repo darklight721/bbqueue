@@ -328,7 +328,7 @@ function Partners({ partners, showClub }: { partners: PlayRecord["partners"]; sh
               <p className="text-xs font-bold tracking-[0.12em] text-primary uppercase">Best</p>
               <p className="leading-snug text-base-content/70">
                 No Best partner yet. It takes {BEST_PARTNER_MIN_TOGETHER} matches together, at least
-                one with a score.
+                one with a winner.
               </p>
             </div>
           )}

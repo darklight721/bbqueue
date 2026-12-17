@@ -15,7 +15,6 @@ import {
   removeMatch,
   removePlayer,
   renameCourt,
-  setPointSystem,
   setSittingOut,
   setSkill,
   startMatch,
@@ -45,8 +44,6 @@ function input(count: number, courts = 1): CreateSessionInput {
     name: "Tuesday",
     clubId: "club-1",
     clubName: "Riverside",
-    pointSystem: 21,
-    plannedHours: 2,
     courts,
     players: Array.from({ length: count }, (_, i) => ({
       name: `Player ${i + 1}`,
@@ -233,7 +230,7 @@ describe("endMatch", () => {
     const playing = unwrap(startMatch(s, s.courts[0]!.id, ctx));
     const id = playing.matches[0]!.id;
     expect(endMatch(playing, "nope", null, ctx)).toEqual({ ok: false, reason: "match-not-found" });
-    expect(endMatch(playing, id, [20, 10], ctx)).toEqual({ ok: false, reason: "invalid-score" });
+    expect(endMatch(playing, id, [10, 10], ctx)).toEqual({ ok: false, reason: "invalid-score" });
     const ended = unwrap(endMatch(playing, id, null, ctx));
     expect(endMatch(ended, id, null, ctx)).toEqual({ ok: false, reason: "match-not-active" });
   });
@@ -808,8 +805,18 @@ describe("endSession", () => {
       endedAt: T0 + 30 * MIN,
     });
     expect(ended.matches).toHaveLength(2);
-    expect(ended.matches[0]).toMatchObject({ number: 1, score: [21, 5], endedAt: T0 + 10 * MIN });
-    expect(ended.matches[1]).toMatchObject({ number: 2, score: null, endedAt: T0 + 30 * MIN });
+    expect(ended.matches[0]).toMatchObject({
+      number: 1,
+      winner: 0,
+      score: [21, 5],
+      endedAt: T0 + 10 * MIN,
+    });
+    expect(ended.matches[1]).toMatchObject({
+      number: 2,
+      winner: null,
+      score: null,
+      endedAt: T0 + 30 * MIN,
+    });
     expect(buildSummary(ended).topWinners).toHaveLength(2);
   });
 
@@ -835,6 +842,7 @@ describe("endSession", () => {
       "startedAt",
       "target",
       "teams",
+      "winner",
     ]);
     expect(Object.keys(ended).sort()).toEqual([
       "clubId",
@@ -909,65 +917,43 @@ describe("purity", () => {
   });
 });
 
-describe("point system during a Session", () => {
+describe("ending a Match (ADR-0012)", () => {
   function playing() {
     const { ctx, session: s } = created(8, 2);
     return { ctx, s: unwrap(startMatch(s, s.courts[0]!.id, at(ctx, T0))) };
   }
 
-  it("stores the Session's Point system as the Match's Target when it starts", () => {
-    const { ctx, session: s } = created(8, 1);
-    const s31 = unwrap(setPointSystem(s, 31, ctx));
-    const next = unwrap(startMatch(s31, s31.courts[0]!.id, ctx));
-    expect(next.matches[0]!.target).toBe(31);
-  });
-
-  it("stores the Target for Matches started from a Queue", () => {
-    const ctx = makeCtx(5);
-    let current = unwrap(setPointSystem(createSession(input(8, 2), ctx), 31, ctx));
-    const ids = lineupSet(current, 2);
-    current = addQueue(current, ctx);
-    const queueId = current.queues[0]!.id;
-    const slots: [0 | 1, 0 | 1][] = [
-      [0, 0],
-      [0, 1],
-      [1, 0],
-      [1, 1],
-    ];
-    ids.forEach((id, i) => {
-      current = unwrap(setQueueSlot(current, queueId, ...slots[i]!, id));
-    });
-    const next = unwrap(moveQueueToCourt(current, queueId, current.courts[0]!.id, ctx));
-    expect(next.matches[0]!.target).toBe(31);
-  });
-
-  it("validates a Score against the Match's Target, not the Session's Point system", () => {
+  it("records a Winner picked without a Score", () => {
     const { ctx, s } = playing();
-    const oldMatch = s.matches[0]!;
-    expect(oldMatch.target).toBe(21);
-    const switched = unwrap(setPointSystem(s, 31, ctx));
-    const withNew = unwrap(startMatch(switched, switched.courts[1]!.id, ctx));
-    const newMatch = withNew.matches[1]!;
-    expect(newMatch.target).toBe(31);
-    expect(unwrap(endMatch(withNew, oldMatch.id, [21, 18], ctx)).matches[0]!.score).toEqual([
-      21, 18,
-    ]);
-    expect(endMatch(withNew, newMatch.id, [21, 18], ctx)).toEqual({
+    const ended = unwrap(endMatch(s, s.matches[0]!.id, { winner: 1 }, ctx)).matches[0]!;
+    expect(ended).toMatchObject({ status: "ended", winner: 1, score: null });
+  });
+
+  it("takes the Winner from the Score, with no points total required", () => {
+    const { ctx, s } = playing();
+    const ended = unwrap(endMatch(s, s.matches[0]!.id, [9, 11], ctx)).matches[0]!;
+    expect(ended).toMatchObject({ winner: 1, score: [9, 11] });
+  });
+
+  it("records neither when ended without a result", () => {
+    const { ctx, s } = playing();
+    const ended = unwrap(endMatch(s, s.matches[0]!.id, null, ctx)).matches[0]!;
+    expect(ended).toMatchObject({ status: "ended", winner: null, score: null });
+  });
+
+  it("refuses a level Score and leaves the Match Active", () => {
+    const { ctx, s } = playing();
+    expect(endMatch(s, s.matches[0]!.id, [11, 11], ctx)).toEqual({
       ok: false,
       reason: "invalid-score",
     });
-    expect(endMatch(withNew, newMatch.id, [31, 18], ctx).ok).toBe(true);
   });
 
-  it("setPointSystem changes only the Session's Point system", () => {
-    const { ctx, s } = playing();
-    const next = unwrap(setPointSystem(s, 31, ctx));
-    expect(next).toEqual({ ...s, pointSystem: 31 });
-    expect(next.matches[0]!.target).toBe(21);
-    expect(unwrap(setPointSystem(next, 31, ctx))).toBe(next);
-    expect(setPointSystem(s, 25 as never, ctx)).toEqual({
-      ok: false,
-      reason: "invalid-point-system",
-    });
+  it("writes placeholders for older app versions: Point system 21, Target 21, planned hours 2", () => {
+    const { s } = playing();
+    expect(s.pointSystem).toBe(21);
+    expect(s.plannedHours).toBe(2);
+    expect(s.matches[0]!.target).toBe(21);
+    expect(s.matches[0]!.winner).toBeNull();
   });
 });

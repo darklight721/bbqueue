@@ -22,8 +22,6 @@ function makeSession(name: string, clubId: string | null, clubName: string | nul
       name,
       clubId,
       clubName,
-      pointSystem: 21,
-      plannedHours: 1,
       courts: 1,
       players: ["Ana", "Ben", "Cat", "Dan"].map((player) => ({
         name: player,

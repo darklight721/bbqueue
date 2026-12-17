@@ -218,13 +218,11 @@ describe("NewSessionScreen", () => {
     expect(startButton()).toBeDisabled();
   });
 
-  it("keeps Courts and Hours within bounds", async () => {
+  it("keeps Courts within bounds, and asks for no Hours or Point system", async () => {
     renderScreen();
     const u = user();
     const courts = screen.getByRole("spinbutton", { name: "Courts" });
-    const hours = screen.getByRole("spinbutton", { name: "Hours" });
     expect(courts).toHaveValue(1);
-    expect(hours).toHaveValue(1);
     expect(screen.getByRole("button", { name: "Decrease Courts" })).toBeDisabled();
 
     const moreCourts = screen.getByRole("button", { name: "Increase Courts" });
@@ -232,46 +230,9 @@ describe("NewSessionScreen", () => {
     expect(courts).toHaveValue(10);
     expect(moreCourts).toBeDisabled();
 
-    expect(screen.getByRole("button", { name: "Decrease Hours" })).toBeDisabled();
-    await u.click(screen.getByRole("button", { name: "Increase Hours" }));
-    expect(hours).toHaveValue(2);
-    await u.click(screen.getByRole("button", { name: "Increase Hours" }));
-    expect(hours).toHaveValue(3);
-    await u.click(screen.getByRole("button", { name: "Decrease Hours" }));
-    await u.click(screen.getByRole("button", { name: "Decrease Hours" }));
-    expect(hours).toHaveValue(1);
-    expect(screen.getByRole("button", { name: "Decrease Hours" })).toBeDisabled();
-
-    await u.clear(hours);
-    await u.type(hours, "2.5");
-    await u.tab();
-    expect(hours).toHaveValue(3);
-  });
-
-  it("follows the suggestion until the Point system is changed by hand", async () => {
-    setLocalClubs([riverside]);
-    renderScreen();
-    const u = user();
-    await u.click(checkbox("amy"));
-    await u.click(checkbox("Bob"));
-    await u.click(checkbox("Cat"));
-    expect(screen.queryByText(/Suggested:/)).not.toBeInTheDocument();
-
-    await u.click(checkbox("Zed"));
-    expect(screen.getByText("Suggested: 21 — about 4 games each")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "21 points" })).toBeChecked();
-
-    await u.click(screen.getByRole("button", { name: "Increase Hours" }));
-    expect(screen.getByText("Suggested: 31 — about 4 games each")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "31 points" })).toBeChecked();
-
-    await u.click(screen.getByRole("radio", { name: "21 points" }));
-    await u.click(screen.getByRole("button", { name: "Increase Hours" }));
-    expect(screen.getByText("Suggested: 31 — about 6 games each")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "21 points" })).toBeChecked();
-
-    await u.click(screen.getByRole("button", { name: "Use suggestion" }));
-    expect(screen.getByRole("radio", { name: "31 points" })).toBeChecked();
+    expect(screen.queryByRole("spinbutton", { name: "Hours" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Point system" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/points/)).not.toBeInTheDocument();
   });
 
   it("needs a name and at least 4 players to start", async () => {

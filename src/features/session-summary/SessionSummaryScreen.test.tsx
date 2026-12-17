@@ -39,6 +39,7 @@ function endedSession(
     target: 21,
     startedAt: START + index * 10 * MIN,
     endedAt: START + index * 10 * MIN + 8 * MIN,
+    winner: score ? (score[0] > score[1] ? 0 : 1) : null,
     score,
   }));
   const played = new Set(rows.flatMap(([a, b]) => [...a, ...b]));
@@ -197,10 +198,10 @@ describe("SessionSummaryScreen", () => {
     expect(screen.queryByText(/Joint/)).not.toBeInTheDocument();
   });
 
-  it("says when there were no scored matches", () => {
+  it("says when no match had a winner", () => {
     addEndedSession(endedSession([[["ana", "ben"], ["cat", "dan"], null]]));
     renderAt();
-    expect(screen.getByText("No scored matches")).toBeInTheDocument();
+    expect(screen.getByText("No match had a winner")).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 

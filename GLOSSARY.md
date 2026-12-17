@@ -80,14 +80,6 @@ _Avoid_: Past session, archived session, old session
 The recap of one Ended session: its totals and Top winners. Can be shared as an image.
 _Avoid_: Recap, results, report
 
-**Point system**:
-The Target given to each new Match in a Session: 21 or 31. Can be changed during the Session; Matches already being played keep their Target.
-_Avoid_: Game format, scoring mode
-
-**Target**:
-The score a Match is played to: the Session's Point system at the moment the Match started.
-_Avoid_: Match point system, game length
-
 **Court**:
 A playing area in a Session, known by its Court name. Either Idle or Busy (has an Active match).
 
@@ -119,21 +111,25 @@ A Session player on the other Team in your Match.
 _Avoid_: Rival, enemy
 
 **Ended match**:
-A Match that finished and counts toward history, Streaks and fairness. May have a Score; a Match ended without a Score has no winner.
+A Match that finished and counts toward history, Streaks and fairness. Has a Winner, a Winner and a Score, or neither.
 
 **Removed match**:
 A Match discarded as if it never happened. Leaves no trace in history or counts.
 _Avoid_: Cancelled match
 
+**Winner**:
+The Team that won an Ended match: picked directly when the Match ends, or the Team with more points in its Score. Every win and loss counts from the Winner, whether or not there is a Score.
+_Avoid_: Result, victor
+
 **Score**:
-The points each Team reached in an Ended match, checked against that Match's Target. The Team with more points wins.
+The points each Team reached in an Ended match. Optional. The two Teams' points can't be equal, and the Team with more points is the Winner. No points total is required, so any game format fits.
 
 **Standings**:
-Every Session player who played at least one Ended match in a Session, in place order. Ranked by most wins, then fewest losses, then most Ended matches played. Players level on all three share a place. Only Ended matches with a Score produce a win or a loss. Session players who never played are not in the Standings.
+Every Session player who played at least one Ended match in a Session, in place order. Ranked by most wins, then fewest losses, then most Ended matches played. Players level on all three share a place. Only Ended matches with a Winner produce a win or a loss. Session players who never played are not in the Standings.
 _Avoid_: Rankings, leaderboard, table
 
 **Win rate**:
-Wins divided by wins plus losses, over some set of Ended matches. Ended matches without a Score count as played but not toward the Win rate. With no win or loss there is no Win rate.
+Wins divided by wins plus losses, over some set of Ended matches. Ended matches without a Winner count as played but not toward the Win rate. With no win or loss there is no Win rate.
 _Avoid_: Win ratio, win percentage
 
 **Play record**:
@@ -189,7 +185,7 @@ How many Session players there are beyond four per Court, not counting those Sit
 _Avoid_: Bench, extras, leftovers, free players
 
 **Fairness window**:
-The recent stretch of time used to judge who has played least: 15 minutes while the Session's Point system is 21, 30 minutes while it is 31.
+The recent stretch of time used to judge who has played least: the last 15 minutes.
 
 **Wait**:
 How long a Session player has been free since their last Ended match (or since joining, if they have not played yet).

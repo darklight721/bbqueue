@@ -1,4 +1,4 @@
-import type { Match, PointSystem, Session, SessionPlayer, SkillLevel, Team } from "../types.ts";
+import type { Match, Session, SessionPlayer, Side, SkillLevel, Team } from "../types.ts";
 import { createRng } from "./rng.ts";
 import type { EngineContext } from "./context.ts";
 import { candidatesFor, lineupPlayerIds } from "./select.ts";
@@ -38,7 +38,8 @@ export function match(options: {
   score?: [number, number] | null;
   freeAtStart?: string[];
   number?: number | null;
-  target?: PointSystem;
+  /** A Winner picked without a Score; with a Score, the Winner follows it. */
+  winner?: Side | null;
 }): Match {
   const endedAt = options.endedAt ?? null;
   return {
@@ -49,8 +50,15 @@ export function match(options: {
     teams: options.teams,
     freeAtStart: options.freeAtStart ?? [],
     startedAt: options.startedAt,
-    target: options.target ?? 21,
+    target: 21,
     endedAt,
+    winner: options.score
+      ? options.score[0] > options.score[1]
+        ? 0
+        : 1
+      : endedAt === null
+        ? null
+        : (options.winner ?? null),
     score: options.score ?? null,
     status: endedAt === null ? "active" : "ended",
   };
@@ -60,7 +68,6 @@ export function match(options: {
 export function session(options: {
   players: SessionPlayer[];
   courts?: number;
-  pointSystem?: PointSystem;
   matches?: Match[];
   streakResetAt?: Record<string, number>;
 }): Session {
@@ -70,7 +77,7 @@ export function session(options: {
     name: "Test",
     clubId: null,
     clubName: null,
-    pointSystem: options.pointSystem ?? 21,
+    pointSystem: 21,
     plannedHours: 2,
     startedAt: T0,
     players: options.players,

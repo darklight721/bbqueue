@@ -34,8 +34,6 @@ function makeSession(options: { clubId?: string | null; players?: number } = {})
       name: "Thursday",
       clubId: options.clubId ?? null,
       clubName: null,
-      pointSystem: 21,
-      plannedHours: 2,
       courts: 2,
       players: NAMES.slice(0, options.players ?? 10).map((name) => ({
         name,
@@ -498,7 +496,7 @@ describe("Players collapse and sort", () => {
     session = ok(startMatch(session, session.courts[0]!.id, ctx()));
     renderSession(session);
     await userEvent.click(court1Button("End match"));
-    await userEvent.click(screen.getByRole("button", { name: "End without score" }));
+    await userEvent.click(screen.getByRole("button", { name: "End without winner" }));
 
     await userEvent.click(playersRegion().getByRole("button", { name: "Hide players" }));
     expect(playersRegion().queryByRole("listitem")).not.toBeInTheDocument();
@@ -546,7 +544,7 @@ describe("Players collapse and sort", () => {
 
     // Plays: end Court 1's match, so its four players have 1 played and go last.
     await userEvent.click(court1Button("End match"));
-    await userEvent.click(screen.getByRole("button", { name: "End without score" }));
+    await userEvent.click(screen.getByRole("button", { name: "End without winner" }));
     await userEvent.click(playersRegion().getByRole("radio", { name: "Plays" }));
     const notPlayed = session.players.map((p) => p.id).filter((id) => !busy.has(id));
     expect(rowNames()).toEqual([...byName(notPlayed), ...byName(busy)]);

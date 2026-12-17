@@ -1,12 +1,11 @@
 import type { EndedSession, EndedSessionMatch, SessionSummary, StandingsEntry } from "../types.ts";
 import { matchPlayerIds } from "./stats.ts";
 
-/** Winning and losing Team of a scored match; empty for unscored or level matches. */
+/** Winning and losing Team of a match with a Winner; empty for a match without one. */
 function sides(match: EndedSessionMatch): { winners: string[]; losers: string[] } {
-  if (!match.score) return { winners: [], losers: [] };
-  const [a, b] = match.score;
-  if (a === b) return { winners: [], losers: [] };
-  const [winners, losers] = a > b ? match.teams : [match.teams[1], match.teams[0]];
+  if (match.winner === null) return { winners: [], losers: [] };
+  const winners = match.teams[match.winner];
+  const losers = match.teams[match.winner === 0 ? 1 : 0];
   return { winners: [...winners], losers: [...losers] };
 }
 
@@ -15,7 +14,7 @@ function bump(counts: Map<string, number>, id: string): void {
 }
 
 /**
- * Standings: every player who played at least one match (scored or not), ranked: wins desc,
+ * Standings: every player who played at least one match (with a Winner or not), ranked: wins desc,
  * losses asc, played desc (name only orders the display). Level on all three share a place
  * (competition ranking: 1, 1, 3). Players who never played are left out.
  */

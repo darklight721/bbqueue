@@ -1,13 +1,16 @@
 import { normalizeLevels } from "./engine/hardRules.ts";
 import { MAX_APPLIED_REQUEST_IDS } from "./engine/requests.ts";
+import { scoreWinner } from "./engine/scoring.ts";
 import {
+  LEGACY_PLANNED_HOURS,
+  LEGACY_POINT_SYSTEM,
   SKILL_LEVELS,
   type Court,
   type EndedSession,
   type EndedSessionMatch,
   type EndedSessionPlayer,
   type Match,
-  type PointSystem,
+  type Side,
   type Queue,
   type QueueSlot,
   type Session,
@@ -48,8 +51,6 @@ const isId = (value: unknown): value is string =>
 const isSkill = (value: unknown): value is SkillLevel =>
   (SKILL_LEVELS as readonly unknown[]).includes(value);
 
-const isPointSystem = (value: unknown): value is PointSystem => value === 21 || value === 31;
-
 /** A string cut to `max` characters, or null when it isn't a string. */
 function text(value: unknown, max: number): string | null {
   return typeof value === "string" ? value.slice(0, max) : null;
@@ -86,6 +87,16 @@ function score(value: unknown): [number, number] | null | false {
   if (!Array.isArray(value) || value.length !== 2) return false;
   const [a, b] = value as unknown[];
   return isNum(a) && isNum(b) ? [a, b] : false;
+}
+
+/**
+ * The Winner of a match: the Team with more points when there is a Score (so the two never
+ * disagree), else the saved Winner. Matches saved before Winners existed (ADR-0012) have only
+ * a Score.
+ */
+function winnerOf(value: unknown, matchScore: [number, number] | null): Side | null {
+  if (matchScore !== null) return scoreWinner(matchScore);
+  return value === 0 || value === 1 ? value : null;
 }
 
 function sessionPlayer(value: unknown): SessionPlayer | null {
@@ -163,41 +174,37 @@ function court(value: unknown): Court | null {
   };
 }
 
-function match(pointSystem: PointSystem): (value: unknown) => Match | null {
-  return (value) => {
-    if (!isRec(value) || !isId(value.id)) return null;
-    const matchTeams = teams(value.teams);
-    const matchScore = score(value.score);
-    const free = list(value.freeAtStart ?? [], MAX_PLAYERS, (id) => (isId(id) ? id : null));
-    if (
-      !matchTeams ||
-      matchScore === false ||
-      !free ||
-      !isNum(value.courtNumber) ||
-      !isNum(value.startedAt) ||
-      (value.number !== null && value.number !== undefined && !isNum(value.number)) ||
-      (value.endedAt !== null && value.endedAt !== undefined && !isNum(value.endedAt)) ||
-      (value.status !== "active" && value.status !== "ended")
-    ) {
-      return null;
-    }
-    return {
-      id: value.id,
-      number: (value.number as number | null | undefined) ?? null,
-      courtNumber: value.courtNumber,
-      ...(typeof value.courtId === "string" && isId(value.courtId)
-        ? { courtId: value.courtId }
-        : {}),
-      courtName: courtNameOf(value.courtName, value.courtNumber),
-      teams: matchTeams,
-      freeAtStart: free,
-      startedAt: value.startedAt,
-      // Older saves have no Target: the Match was played to the Session's Point system.
-      target: isPointSystem(value.target) ? value.target : pointSystem,
-      endedAt: (value.endedAt as number | null | undefined) ?? null,
-      score: matchScore,
-      status: value.status,
-    };
+function match(value: unknown): Match | null {
+  if (!isRec(value) || !isId(value.id)) return null;
+  const matchTeams = teams(value.teams);
+  const matchScore = score(value.score);
+  const free = list(value.freeAtStart ?? [], MAX_PLAYERS, (id) => (isId(id) ? id : null));
+  if (
+    !matchTeams ||
+    matchScore === false ||
+    !free ||
+    !isNum(value.courtNumber) ||
+    !isNum(value.startedAt) ||
+    (value.number !== null && value.number !== undefined && !isNum(value.number)) ||
+    (value.endedAt !== null && value.endedAt !== undefined && !isNum(value.endedAt)) ||
+    (value.status !== "active" && value.status !== "ended")
+  ) {
+    return null;
+  }
+  return {
+    id: value.id,
+    number: (value.number as number | null | undefined) ?? null,
+    courtNumber: value.courtNumber,
+    ...(typeof value.courtId === "string" && isId(value.courtId) ? { courtId: value.courtId } : {}),
+    courtName: courtNameOf(value.courtName, value.courtNumber),
+    teams: matchTeams,
+    freeAtStart: free,
+    startedAt: value.startedAt,
+    target: LEGACY_POINT_SYSTEM,
+    endedAt: (value.endedAt as number | null | undefined) ?? null,
+    winner: value.status === "ended" ? winnerOf(value.winner, matchScore) : null,
+    score: matchScore,
+    status: value.status,
   };
 }
 
@@ -245,8 +252,6 @@ export function parseSession(value: unknown): Session | null {
   if (
     !isId(value.id) ||
     name === null ||
-    !isPointSystem(value.pointSystem) ||
-    !isNum(value.plannedHours) ||
     !isNum(value.startedAt) ||
     (value.clubId !== null && value.clubId !== undefined && !isId(value.clubId)) ||
     (value.clubName !== null && value.clubName !== undefined && typeof value.clubName !== "string")
@@ -255,7 +260,7 @@ export function parseSession(value: unknown): Session | null {
   }
   const players = list(value.players, MAX_PLAYERS, sessionPlayer);
   const courts = list(value.courts, MAX_COURTS, court);
-  const matches = list(value.matches, MAX_MATCHES, match(value.pointSystem));
+  const matches = list(value.matches, MAX_MATCHES, match);
   const queues = list(value.queues, MAX_QUEUES, queue);
   const resets = streakResets(value.streakResetAt);
   const applied =
@@ -269,8 +274,8 @@ export function parseSession(value: unknown): Session | null {
     clubId: (value.clubId as string | null | undefined) ?? null,
     clubName:
       typeof value.clubName === "string" ? value.clubName.slice(0, MAX_SESSION_NAME_LENGTH) : null,
-    pointSystem: value.pointSystem,
-    plannedHours: value.plannedHours,
+    pointSystem: LEGACY_POINT_SYSTEM,
+    plannedHours: LEGACY_PLANNED_HOURS,
     startedAt: value.startedAt,
     players: checkedPartners(players),
     courts,
@@ -301,31 +306,30 @@ function endedPlayer(value: unknown): EndedSessionPlayer | null {
   };
 }
 
-function endedMatch(pointSystem: PointSystem): (value: unknown) => EndedSessionMatch | null {
-  return (value) => {
-    if (!isRec(value)) return null;
-    const matchTeams = teams(value.teams);
-    const matchScore = score(value.score);
-    if (
-      !matchTeams ||
-      matchScore === false ||
-      !isNum(value.number) ||
-      !isNum(value.courtNumber) ||
-      !isNum(value.startedAt) ||
-      !isNum(value.endedAt)
-    ) {
-      return null;
-    }
-    return {
-      number: value.number,
-      courtNumber: value.courtNumber,
-      courtName: courtNameOf(value.courtName, value.courtNumber),
-      teams: matchTeams,
-      target: isPointSystem(value.target) ? value.target : pointSystem,
-      startedAt: value.startedAt,
-      endedAt: value.endedAt,
-      score: matchScore,
-    };
+function endedMatch(value: unknown): EndedSessionMatch | null {
+  if (!isRec(value)) return null;
+  const matchTeams = teams(value.teams);
+  const matchScore = score(value.score);
+  if (
+    !matchTeams ||
+    matchScore === false ||
+    !isNum(value.number) ||
+    !isNum(value.courtNumber) ||
+    !isNum(value.startedAt) ||
+    !isNum(value.endedAt)
+  ) {
+    return null;
+  }
+  return {
+    number: value.number,
+    courtNumber: value.courtNumber,
+    courtName: courtNameOf(value.courtName, value.courtNumber),
+    teams: matchTeams,
+    target: LEGACY_POINT_SYSTEM,
+    startedAt: value.startedAt,
+    endedAt: value.endedAt,
+    winner: winnerOf(value.winner, matchScore),
+    score: matchScore,
   };
 }
 
@@ -336,7 +340,6 @@ export function parseEndedSession(value: unknown): EndedSession | null {
   if (
     !isId(value.id) ||
     name === null ||
-    !isPointSystem(value.pointSystem) ||
     !isNum(value.startedAt) ||
     !isNum(value.endedAt) ||
     (value.clubId !== null && value.clubId !== undefined && !isId(value.clubId)) ||
@@ -345,7 +348,7 @@ export function parseEndedSession(value: unknown): EndedSession | null {
     return null;
   }
   const players = list(value.players, MAX_PLAYERS, endedPlayer);
-  const matches = list(value.matches, MAX_MATCHES, endedMatch(value.pointSystem));
+  const matches = list(value.matches, MAX_MATCHES, endedMatch);
   if (!players || !matches) return null;
   return {
     id: value.id,
@@ -353,7 +356,7 @@ export function parseEndedSession(value: unknown): EndedSession | null {
     clubId: (value.clubId as string | null | undefined) ?? null,
     clubName:
       typeof value.clubName === "string" ? value.clubName.slice(0, MAX_SESSION_NAME_LENGTH) : null,
-    pointSystem: value.pointSystem,
+    pointSystem: LEGACY_POINT_SYSTEM,
     startedAt: value.startedAt,
     endedAt: value.endedAt,
     players,

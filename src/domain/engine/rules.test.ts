@@ -61,8 +61,6 @@ describe("rest with staggered match ends", () => {
         name: "Stagger",
         clubId: null,
         clubName: null,
-        pointSystem: 21,
-        plannedHours: 3,
         courts,
         players: Array.from({ length: playerCount }, (_, i) => ({
           name: `P${i}`,
@@ -293,8 +291,6 @@ describe("rehash all keeps Rest and Fairness", () => {
             name: "S",
             clubId: null,
             clubName: null,
-            pointSystem: 21,
-            plannedHours: 2,
             courts,
             players: Array.from({ length: players }, (_, i) => ({
               name: `P${i}`,
@@ -395,8 +391,6 @@ describe("re-adding a removed player", () => {
         name: "S",
         clubId: null,
         clubName: null,
-        pointSystem: 21,
-        plannedHours: 2,
         courts: 1,
         players: Array.from({ length: 8 }, (_, i) => ({
           name: `P${i + 1}`,
@@ -456,8 +450,6 @@ describe("sitting out while on court", () => {
         name: "S",
         clubId: null,
         clubName: null,
-        pointSystem: 21,
-        plannedHours: 2,
         courts: 1,
         players: Array.from({ length: 9 }, (_, i) => ({
           name: `P${i + 1}`,
@@ -526,8 +518,6 @@ describe("moveQueueToCourt when a Lineup has no replacement", () => {
         name: "S",
         clubId: null,
         clubName: null,
-        pointSystem: 21,
-        plannedHours: 2,
         courts: 3,
         players: Array.from({ length: 8 }, (_, i) => ({
           name: `P${i + 1}`,
@@ -559,8 +549,6 @@ describe("moveQueueToCourt when a Lineup has no replacement", () => {
         name: "S",
         clubId: null,
         clubName: null,
-        pointSystem: 21,
-        plannedHours: 2,
         courts: 3,
         players: Array.from({ length: 7 }, (_, i) => ({
           name: `P${i + 1}`,
@@ -615,8 +603,6 @@ describe("validateCreateSessionInput", () => {
     name: "Tuesday",
     clubId: null,
     clubName: null,
-    pointSystem: 21,
-    plannedHours: 1,
     courts: 2,
     players: ["A", "B", "C", "D"].map((name) => ({ name, skill: "beginner" as const })),
   });
@@ -631,15 +617,6 @@ describe("validateCreateSessionInput", () => {
     expect(validateCreateSessionInput({ ...valid(), courts: 11 })).toEqual(["courts-out-of-range"]);
     expect(validateCreateSessionInput({ ...valid(), courts: 1.5 })).toEqual([
       "courts-out-of-range",
-    ]);
-    expect(validateCreateSessionInput({ ...valid(), plannedHours: 0.5 })).toEqual([
-      "hours-out-of-range",
-    ]);
-    expect(validateCreateSessionInput({ ...valid(), plannedHours: 0.25 })).toEqual([
-      "hours-out-of-range",
-    ]);
-    expect(validateCreateSessionInput({ ...valid(), plannedHours: 13 })).toEqual([
-      "hours-out-of-range",
     ]);
     expect(
       validateCreateSessionInput({ ...valid(), players: valid().players.slice(0, 3) }),

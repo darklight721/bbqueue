@@ -1,11 +1,9 @@
-import type { Court, Match, PointSystem, Session } from "../types.ts";
+import type { Court, Match, Session } from "../types.ts";
 
 export const MINUTE_MS = 60_000;
 
-/** Fairness window: 15 min for 21-point Sessions, 30 min for 31-point Sessions. */
-export function fairnessWindowMs(pointSystem: PointSystem): number {
-  return (pointSystem === 21 ? 15 : 30) * MINUTE_MS;
-}
+/** Fairness window: the last 15 minutes, for every Session (ADR-0012). */
+export const FAIRNESS_WINDOW_MS = 15 * MINUTE_MS;
 
 export function matchPlayerIds(match: Pick<Match, "teams">): string[] {
   return [...match.teams[0], ...match.teams[1]];
@@ -43,7 +41,7 @@ function pairKey(a: string, b: string): string {
 
 /** Replay all Matches once and derive every per-player number the engine needs. */
 export function buildHistory(session: Session, now: number): History {
-  const window = fairnessWindowMs(session.pointSystem);
+  const window = FAIRNESS_WINDOW_MS;
   const byPlayer = new Map<string, PlayerHistory>();
   const lastEnded = new Map<string, number>();
   const partners = new Map<string, number>();

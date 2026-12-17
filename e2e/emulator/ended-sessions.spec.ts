@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { court } from "../session-helpers.ts";
-import { endMatchWithoutScore, startSession, twoPeople, watchFromHome } from "./sessions.ts";
+import { endMatchWithoutWinner, startSession, twoPeople, watchFromHome } from "./sessions.ts";
 
 // Roy hosts a Session for a Shared club and ends it; Ana, a Player, looks back on it.
 
@@ -14,7 +14,7 @@ test.describe("Ended sessions of a Shared club", () => {
     await startSession(page, club);
     await watchFromHome(anaPage);
     await court(page, 1).getByRole("button", { name: "Start match" }).click();
-    await endMatchWithoutScore(page);
+    await endMatchWithoutWinner(page);
 
     await page.getByRole("button", { name: "End session" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
@@ -55,7 +55,7 @@ test.describe("Ended sessions of a Shared club", () => {
     await startSession(page, club);
     await watchFromHome(anaPage);
     await court(page, 1).getByRole("button", { name: "Start match" }).click();
-    await endMatchWithoutScore(page);
+    await endMatchWithoutWinner(page);
 
     await context.setOffline(true);
     await page.getByRole("button", { name: "End session" }).click();

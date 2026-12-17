@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Redirect } from "wouter";
-import { ChevronDownIcon } from "../../components/icons.tsx";
 import { Screen } from "../../components/Screen.tsx";
 import { displayClubName } from "../../domain/clubName.ts";
 import { canTakeOver, isSessionHost } from "../../domain/permissions.ts";
@@ -9,7 +8,6 @@ import { CourtsSection } from "./courts/CourtsSection.tsx";
 import { EndSessionSection } from "./end/EndSessionSection.tsx";
 import { HistorySection } from "./history/HistorySection.tsx";
 import { PlayersSection } from "./players/PlayersSection.tsx";
-import { PointSystemDialog } from "./PointSystemDialog.tsx";
 import { QueuesSection } from "./queues/QueuesSection.tsx";
 import {
   JUMP_BAR_BOTTOM_SPACE,
@@ -53,7 +51,6 @@ export function SessionScreen({ sessionId }: { sessionId?: string } = {}) {
   const [queuesOpen, setQueuesOpen] = useState(true);
   const [playersOpen, setPlayersOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [pointsOpen, setPointsOpen] = useState(false);
   // No useCallback: the React compiler memoizes it.
   const openSection = (id: string) => {
     if (id === "queues") setQueuesOpen(true);
@@ -77,28 +74,7 @@ export function SessionScreen({ sessionId }: { sessionId?: string } = {}) {
         subtitle={clubName}
         backTo="/"
         wide
-        right={
-          readOnly ? (
-            // Plain text, not a pill: it shouldn't look like a button that stopped working.
-            <>
-              <span className="px-1 font-display text-lg font-bold whitespace-nowrap text-base-content/60">
-                {session.pointSystem} pts
-              </span>
-              {shared ? <LivePill /> : null}
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn h-10 min-h-10 gap-1 rounded-full border-0 bg-primary/10 px-3 font-display text-lg font-bold whitespace-nowrap text-primary shadow-none hover:bg-primary/20"
-              aria-label={`${session.pointSystem} pts, change point system`}
-              aria-haspopup="dialog"
-              onClick={() => setPointsOpen(true)}
-            >
-              {session.pointSystem} pts
-              <ChevronDownIcon className="size-4" />
-            </button>
-          )
-        }
+        right={readOnly && shared ? <LivePill /> : undefined}
       >
         {readOnly && shared ? (
           <WatchingNote
@@ -114,9 +90,6 @@ export function SessionScreen({ sessionId }: { sessionId?: string } = {}) {
             }
           />
         ) : null}
-        {readOnly ? null : (
-          <PointSystemDialog open={pointsOpen} onClose={() => setPointsOpen(false)} />
-        )}
         <SectionJumpBar targets={JUMP_TARGETS} onJump={openSection} />
         <div className="flex flex-col gap-10">
           <div id="courts" className={SECTION_SCROLL_MARGIN}>

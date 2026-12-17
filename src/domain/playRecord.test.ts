@@ -3,7 +3,8 @@ import { accountPlayRecord, clubLastPlayed, clubPlayRecord, winRate } from "./pl
 import type { Club, EndedSession, EndedSessionMatch } from "./types.ts";
 
 type Pair = [string, string];
-type Row = { a: Pair; b: Pair; score: [number, number] | null };
+/** `winner`: a Winner picked without a Score (with a Score, the Winner follows it). */
+type Row = { a: Pair; b: Pair; score: [number, number] | null; winner?: 0 | 1 };
 
 /** Session player ids double as names; `ids` maps a Session player id to its Club player id (absent = Guest). */
 function ended(
@@ -21,6 +22,13 @@ function ended(
     target: 21,
     startedAt: endedAt - 100_000 + index * 1000,
     endedAt: endedAt - 90_000 + index * 1000,
+    winner: row.score
+      ? row.score[0] === row.score[1]
+        ? null
+        : row.score[0] > row.score[1]
+          ? 0
+          : 1
+      : (row.winner ?? null),
     score: row.score,
   }));
   const names = [...new Set(rows.flatMap((row) => [...row.a, ...row.b]))];
@@ -111,6 +119,21 @@ describe("clubPlayRecord", () => {
     const record = clubPlayRecord([night], [garage], "c1", "cp-ann");
     expect(record.totals).toEqual({ played: 1, wins: 0, losses: 0, winRate: null, sessions: 1 });
     expect(record.sessions[0]!.winRate).toBeNull();
+  });
+
+  it("counts a Winner picked without a Score exactly like a scored win (ADR-0012)", () => {
+    const night = ended(
+      "s1",
+      1000_000,
+      [
+        { a: ["ann", "bob"], b: ["cat", "dan"], score: null, winner: 0 },
+        { a: ["ann", "cat"], b: ["bob", "dan"], score: null, winner: 1 },
+        { a: ["ann", "dan"], b: ["bob", "cat"], score: null },
+      ],
+      ALL,
+    );
+    const record = clubPlayRecord([night], [garage], "c1", "cp-ann");
+    expect(record.totals).toEqual({ played: 3, wins: 1, losses: 1, winRate: 0.5, sessions: 1 });
   });
 
   it("treats a level score as played with no winner", () => {
@@ -321,6 +344,17 @@ describe("clubPlayRecord", () => {
       const { partners } = clubPlayRecord([night], [garage], "c1", "cp-ann");
       expect(partners.best).toBeNull();
       expect(partners.mostFrequent?.winRate).toBeNull();
+    });
+
+    it("a Winner picked without a Score qualifies a Partner for Best partner", () => {
+      const night = ended(
+        "s1",
+        1000_000,
+        together([null, null, null]).map<Row>((row) => ({ ...row, winner: 0 })),
+        ALL,
+      );
+      const { partners } = clubPlayRecord([night], [garage], "c1", "cp-ann");
+      expect(partners.best).toMatchObject({ clubPlayerId: "cp-bob", winRate: 1, together: 3 });
     });
 
     it("counts matches together across Sessions and picks the highest Win rate", () => {

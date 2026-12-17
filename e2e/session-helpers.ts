@@ -58,7 +58,7 @@ export function parseTimer(text: string): number {
   return parts.reduce((total, part) => total * 60 + part, 0);
 }
 
-export async function openScoreDialog(page: Page, number: number) {
+export async function openEndMatchDialog(page: Page, number: number) {
   await court(page, number).getByRole("button", { name: "End match" }).click();
   const dialog = page.getByRole("dialog", { name: `End match — Court ${number}` });
   await expect(dialog).toBeVisible();

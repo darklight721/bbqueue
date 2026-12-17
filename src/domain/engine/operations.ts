@@ -1,7 +1,8 @@
+import { LEGACY_PLANNED_HOURS, LEGACY_POINT_SYSTEM } from "../types.ts";
 import type {
   Court,
   Match,
-  PointSystem,
+  MatchOutcome,
   Session,
   SessionPlayer,
   EndedSession,
@@ -29,7 +30,7 @@ import {
 } from "./lineups.ts";
 import { canMoveQueue, clearPlayerFromQueues, queueTeams } from "./queues.ts";
 import { rehashAllLineups } from "./rehashAll.ts";
-import { validateScore } from "./scoring.ts";
+import { resolveOutcome } from "./scoring.ts";
 import {
   busyPlayerIds,
   freePlayerIds,
@@ -64,8 +65,6 @@ export interface CreateSessionInput {
   clubId: string | null;
   /** The Club's name at Start; null when there is no Club. */
   clubName: string | null;
-  pointSystem: PointSystem;
-  plannedHours: number;
   courts: number;
   players: NewPlayerInput[];
 }
@@ -97,8 +96,8 @@ export function createSession(input: CreateSessionInput, ctx: EngineContext): Se
     name: input.name,
     clubId: input.clubId,
     clubName: input.clubName,
-    pointSystem: input.pointSystem,
-    plannedHours: input.plannedHours,
+    pointSystem: LEGACY_POINT_SYSTEM,
+    plannedHours: LEGACY_PLANNED_HOURS,
     startedAt: ctx.now,
     players: input.players.map((player) => snapshotPlayer(player, ctx)),
     courts,
@@ -112,14 +111,11 @@ export function createSession(input: CreateSessionInput, ctx: EngineContext): Se
 export type CreateSessionError =
   | "name-required"
   | "courts-out-of-range"
-  | "hours-out-of-range"
   | "too-few-players"
   | "player-name-required"
   | "duplicate-name";
 
 export const MIN_PLAYERS = 4;
-export const MIN_HOURS = 1;
-export const MAX_HOURS = 12;
 
 /** Everything wrong with a `createSession` input; empty means it is safe to create. */
 export function validateCreateSessionInput(input: CreateSessionInput): CreateSessionError[] {
@@ -127,9 +123,6 @@ export function validateCreateSessionInput(input: CreateSessionInput): CreateSes
   if (normalizeName(input.name) === "") errors.push("name-required");
   if (!Number.isInteger(input.courts) || input.courts < 1 || input.courts > MAX_COURTS) {
     errors.push("courts-out-of-range");
-  }
-  if (!(input.plannedHours >= MIN_HOURS && input.plannedHours <= MAX_HOURS)) {
-    errors.push("hours-out-of-range");
   }
   if (input.players.length < MIN_PLAYERS) errors.push("too-few-players");
   const names = input.players.map((player) => player.name);
@@ -223,8 +216,9 @@ function beginMatch(
     teams,
     freeAtStart: restingAtStart(session, court.id, inMatch),
     startedAt: ctx.now,
-    target: session.pointSystem,
+    target: LEGACY_POINT_SYSTEM,
     endedAt: null,
+    winner: null,
     score: null,
     status: "active",
   };
@@ -310,18 +304,17 @@ function renumberEnded(matches: readonly Match[]): Match[] {
 export function endMatch(
   session: Session,
   matchId: string,
-  score: [number, number] | null,
+  outcome: MatchOutcome,
   ctx: EngineContext,
 ): Result<"match-not-found" | "match-not-active" | "invalid-score"> {
   const match = session.matches.find((candidate) => candidate.id === matchId);
   if (!match) return fail("match-not-found");
   if (match.status !== "active") return fail("match-not-active");
-  if (score !== null && validateScore(score, match.target) !== null) {
-    return fail("invalid-score");
-  }
+  const recorded = resolveOutcome(outcome);
+  if (recorded === null) return fail("invalid-score");
   const ended = session.matches.map((candidate) =>
     candidate.id === matchId
-      ? { ...candidate, status: "ended" as const, endedAt: ctx.now, score }
+      ? { ...candidate, status: "ended" as const, endedAt: ctx.now, ...recorded }
       : candidate,
   );
   const next: Session = {
@@ -639,23 +632,10 @@ export function setFixedPartner(
   return ok(fillLineups(settleLineups({ ...session, players }, ctx), ctx));
 }
 
-// ---------------------------------------------------------------- point system
-
-/** Change the Point system for Matches started from now on; Active matches keep their Target. */
-export function setPointSystem(
-  session: Session,
-  pointSystem: PointSystem,
-  _ctx: EngineContext,
-): Result<"invalid-point-system"> {
-  if (pointSystem !== 21 && pointSystem !== 31) return fail("invalid-point-system");
-  if (session.pointSystem === pointSystem) return ok(session);
-  return ok({ ...session, pointSystem });
-}
-
 // ------------------------------------------------------------------ end session
 
 /**
- * End every Active match without a score and slim the Session down to an Ended session.
+ * End every Active match without a Winner and slim the Session down to an Ended session.
  * Returns null when the Session has no Ended matches (nothing to keep).
  */
 export function endSession(session: Session, ctx: EngineContext): EndedSession | null {
@@ -664,7 +644,7 @@ export function endSession(session: Session, ctx: EngineContext): EndedSession |
     matches: renumberEnded(
       session.matches.map((match) =>
         match.status === "active"
-          ? { ...match, status: "ended" as const, endedAt: ctx.now, score: null }
+          ? { ...match, status: "ended" as const, endedAt: ctx.now, winner: null, score: null }
           : match,
       ),
     ),

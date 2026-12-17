@@ -18,7 +18,21 @@ export const SKILL_LABEL: Record<SkillLevel, string> = {
 
 export const DEFAULT_SKILL: SkillLevel = "intermediate";
 
-export type PointSystem = 21 | 31;
+/**
+ * Written only so app versions from before ADR-0012 can still read a Session or Ended session (they
+ * refuse one without a Point system, planned hours and Targets). Never read: there is no Point
+ * system any more.
+ */
+export const LEGACY_POINT_SYSTEM = 21;
+export type LegacyPointSystem = typeof LEGACY_POINT_SYSTEM;
+/** See `LEGACY_POINT_SYSTEM`. */
+export const LEGACY_PLANNED_HOURS = 2;
+
+/** One of a Match's two Teams, by its place in `teams`. */
+export type Side = 0 | 1;
+
+/** How an Active match ends: with a Score, with a Winner picked without a Score, or with neither. */
+export type MatchOutcome = [number, number] | { winner: Side } | null;
 
 /** What an Account may do in a Shared club (GLOSSARY: Role). */
 export type Role = "organizer" | "player";
@@ -105,10 +119,12 @@ export interface Match {
   /** Free players not in this Match when it started (used for Streak / Rest). */
   freeAtStart: string[];
   startedAt: number;
-  /** Session's Point system when the Match started (ADR-0004). */
-  target: PointSystem;
+  /** Placeholder for older app versions (ADR-0012); never read. */
+  target: LegacyPointSystem;
   endedAt: number | null;
-  /** null = ended without a Score (or still active). */
+  /** The Team that won; null = ended without a Winner (or still active). */
+  winner: Side | null;
+  /** null = ended without a Score (or still active). With a Score, `winner` is the Team with more points. */
   score: [number, number] | null;
   status: "active" | "ended";
 }
@@ -126,7 +142,9 @@ export interface Session {
   clubId: string | null;
   /** The Club's name as it was at Start; null when the Session has no Club. */
   clubName: string | null;
-  pointSystem: PointSystem;
+  /** Placeholder for older app versions (ADR-0012); never read. */
+  pointSystem: LegacyPointSystem;
+  /** Placeholder for older app versions (ADR-0012); never read. */
   plannedHours: number;
   startedAt: number;
   players: SessionPlayer[];
@@ -216,9 +234,13 @@ export interface EndedSessionMatch {
   courtNumber: number;
   courtName: string;
   teams: [Team, Team];
-  target: PointSystem;
+  /** Placeholder for older app versions (ADR-0012); never read. */
+  target: LegacyPointSystem;
   startedAt: number;
   endedAt: number;
+  /** The Team that won; null = ended without a Winner. */
+  winner: Side | null;
+  /** null = ended without a Score. With a Score, `winner` is the Team with more points. */
   score: [number, number] | null;
 }
 
@@ -230,8 +252,8 @@ export interface EndedSession {
   clubId: string | null;
   /** The Club's name as it was at Start; null when the Session had no Club. */
   clubName: string | null;
-  /** Point system at the moment the Session ended. */
-  pointSystem: PointSystem;
+  /** Placeholder for older app versions (ADR-0012); never read. */
+  pointSystem: LegacyPointSystem;
   startedAt: number;
   endedAt: number;
   /** Only Session players who played at least one Ended match. */

@@ -181,8 +181,6 @@ function simulate(seed: number, stepsToUse: readonly Step[] = steps): void {
       name: `Run ${seed}`,
       clubId: null,
       clubName: null,
-      pointSystem: rng() < 0.5 ? 21 : 31,
-      plannedHours: 2,
       courts: 1 + randomInt(rng, 6),
       players: Array.from({ length: players }, (_, i) => ({
         name: `P${i}`,
@@ -233,8 +231,6 @@ describe("rest rule over whole evenings", () => {
         name: "Rest",
         clubId: null,
         clubName: null,
-        pointSystem: 21,
-        plannedHours: 3,
         courts,
         players: Array.from({ length: playersCount }, (_, i) => ({
           name: `P${i}`,
@@ -348,8 +344,6 @@ function playStaggered(o: StaggeredOptions): StaggeredResult {
       name: "Mix",
       clubId: null,
       clubName: null,
-      pointSystem: 21,
-      plannedHours: 3,
       courts: o.courts,
       players: Array.from({ length: o.players }, (_, i) => ({
         name: `P${i + 1}`,
@@ -760,8 +754,6 @@ describe("Rehash over whole evenings", () => {
             name: "Rehash",
             clubId: null,
             clubName: null,
-            pointSystem: 21,
-            plannedHours: 3,
             courts,
             players: Array.from({ length: players }, (_, i) => ({
               name: `P${i + 1}`,

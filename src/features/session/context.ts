@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { EngineContext, PlayerStats, Result } from "../../domain/engine/index.ts";
-import type { Session, SessionPlayer } from "../../domain/types.ts";
+import type { MatchOutcome, Session, SessionPlayer } from "../../domain/types.ts";
 
 /** Read-only view of the Session for this render (stats computed once). */
 export interface SessionView {
@@ -29,7 +29,7 @@ export interface SessionActions {
   /** Show a brief, non-blocking message. */
   notify: (message: string) => void;
   startMatch: (courtId: string) => boolean;
-  endMatch: (matchId: string, score: [number, number] | null) => boolean;
+  endMatch: (matchId: string, outcome: MatchOutcome) => boolean;
   removeMatch: (matchId: string) => boolean;
   rehashCourt: (courtId: string) => boolean;
   rehashAll: () => boolean;

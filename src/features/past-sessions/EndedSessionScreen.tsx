@@ -6,7 +6,6 @@ import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { OfflineNote } from "../../components/OfflineNote.tsx";
 import { ChevronRightIcon, ShareIcon, TrashIcon } from "../../components/icons.tsx";
 import { MatchList, MatchRow } from "../../components/MatchRow.tsx";
-import { usesMixedTargets } from "../../components/matchTargets.ts";
 import { Screen } from "../../components/Screen.tsx";
 import { buildSummary, rankStandings } from "../../domain/engine/index.ts";
 import type { EndedSession } from "../../domain/types.ts";
@@ -51,7 +50,6 @@ function Details({ ended }: { ended: EndedSession }) {
     () => new Map(ended.players.map((player) => [player.id, player])),
     [ended.players],
   );
-  const showTarget = usesMixedTargets(ended.matches);
   const club = clubs.find((candidate) => candidate.id === ended.clubId) ?? null;
   const canDelete = canDeleteEndedSession(club, account?.accountId);
 
@@ -85,7 +83,6 @@ function Details({ ended }: { ended: EndedSession }) {
                 key={match.number}
                 match={match}
                 duration={formatDuration(match.endedAt - match.startedAt)}
-                showTarget={showTarget}
                 playerById={playerById}
               />
             ))}

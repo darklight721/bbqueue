@@ -18,8 +18,6 @@ export function makeClubSession(name = "Tuesday night", clubId = "c1"): Session 
       name,
       clubId,
       clubName: "Tuesday",
-      pointSystem: 21,
-      plannedHours: 2,
       courts: 1,
       players: ["Ana", "Ben", "Cat", "Dan"].map((player) => ({
         name: player,
@@ -59,6 +57,7 @@ export function makeClubEnded(session: Session, endedAt: number): EndedSession {
         target: 21,
         startedAt: endedAt - 1_800_000,
         endedAt: endedAt - 900_000,
+        winner: 0,
         score: [21, 15],
       },
     ],

@@ -48,6 +48,7 @@ function buildSession({ sittingOut = [], skills = {}, history = [] }: Tweaks = {
       startedAt: endedAt - 10 * 60_000,
       target: 21,
       endedAt,
+      winner: 0,
       score: [21, 10],
       status: "ended",
     };

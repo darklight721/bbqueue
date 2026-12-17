@@ -10,18 +10,6 @@ import {
   seedStorage,
 } from "./fixtures.ts";
 
-const suggestion = (page: Page) => page.getByText(/^Suggested:/);
-
-/**
- * Tap the visible 21 / 31 button. The radio inside is visually hidden (1px), so a forced
- * click on it can land under the sticky footer; clicking the label is what a user does.
- */
-const pickPoints = (page: Page, points: 21 | 31) =>
-  page
-    .locator("label")
-    .filter({ has: page.getByRole("radio", { name: `${points} points` }) })
-    .click();
-
 function friday(): Club {
   return makeClub({
     name: "Friday Club",
@@ -173,7 +161,6 @@ test.describe("Starting a session", () => {
     expect(session!.name).toBe("League night");
     expect(session!.clubId).toBe(club.id);
     expect(session!.courts.map((court) => court.number)).toEqual([1, 2]);
-    expect(session!.plannedHours).toBe(1);
     expect(session!.players.map((player) => player.name).sort()).toEqual([
       "Amy",
       "Ben",
@@ -201,7 +188,8 @@ test.describe("Starting a session", () => {
     await expect(page).toHaveURL(/\/sessions\/(?!new$)[^/]+$/);
     const session = await readStoredData<Session>(page, "session");
     expect(session!.clubId).toBeNull();
-    expect(session!.pointSystem).toBe(21);
+    // Written only so older app versions can still read the Session (ADR-0012).
+    expect(session!).toMatchObject({ pointSystem: 21, plannedHours: 2 });
     expect(session!.courts).toHaveLength(1);
     expect(session!.players).toHaveLength(4);
     const ann = session!.players.find((player) => player.name === "Ann");
@@ -309,13 +297,13 @@ test.describe("Save to club", () => {
   });
 });
 
-test.describe("Steppers and point system", () => {
-  test("Courts and Hours respect their bounds", async ({ page }) => {
+test.describe("Courts stepper", () => {
+  test("Courts respect their bounds; there is no Hours or Point system to set", async ({
+    page,
+  }) => {
     await page.goto("/sessions/new");
     const courts = page.getByRole("spinbutton", { name: "Courts" });
-    const hours = page.getByRole("spinbutton", { name: "Hours" });
     await expect(courts).toHaveValue("1");
-    await expect(hours).toHaveValue("1");
 
     await expect(page.getByRole("button", { name: "Decrease Courts" })).toBeDisabled();
     for (let i = 0; i < 9; i++) await page.getByRole("button", { name: "Increase Courts" }).click();
@@ -324,88 +312,15 @@ test.describe("Steppers and point system", () => {
     await page.getByRole("button", { name: "Decrease Courts" }).click();
     await expect(courts).toHaveValue("9");
 
-    await page.getByRole("button", { name: "Increase Hours" }).click();
-    await expect(hours).toHaveValue("2");
-    await page.getByRole("button", { name: "Increase Hours" }).click();
-    await expect(hours).toHaveValue("3");
-    await page.getByRole("button", { name: "Decrease Hours" }).click();
-    await page.getByRole("button", { name: "Decrease Hours" }).click();
-    await expect(hours).toHaveValue("1");
-    await expect(page.getByRole("button", { name: "Decrease Hours" })).toBeDisabled();
-
-    // Typed decimals round to a whole number on blur.
-    await hours.fill("2.5");
-    await hours.blur();
-    await expect(hours).toHaveValue("3");
-
     // Typed out-of-range values are clamped on blur.
-    await hours.fill("99");
-    await hours.blur();
-    await expect(hours).toHaveValue("12");
-    await expect(page.getByRole("button", { name: "Increase Hours" })).toBeDisabled();
     await courts.fill("0");
     await courts.blur();
     await expect(courts).toHaveValue("1");
-  });
 
-  test("suggestion is hidden below 4 players", async ({ page }) => {
-    await page.goto("/sessions/new");
-    await expect(suggestion(page)).toHaveCount(0);
-    await addGuests(page, ["Ann", "Bo", "Cy"]);
-    await expect(suggestion(page)).toHaveCount(0);
-    await addGuest(page, "Di");
-    await expect(suggestion(page)).toBeVisible();
-  });
-
-  test("suggestion follows players / courts / hours", async ({ page }) => {
-    await page.goto("/sessions/new");
     await addGuests(page, ["Ann", "Bo", "Cy", "Di"]);
-
-    await expect(suggestion(page)).toHaveText("Suggested: 21 — about 4 games each");
-    await expect(page.getByRole("radio", { name: "21 points" })).toBeChecked();
-
-    await page.getByRole("button", { name: "Increase Courts" }).click();
-    await expect(suggestion(page)).toHaveText("Suggested: 31 — about 4 games each");
-    await expect(page.getByRole("radio", { name: "31 points" })).toBeChecked();
-
-    await page.getByRole("button", { name: "Decrease Courts" }).click();
-    await expect(page.getByRole("radio", { name: "21 points" })).toBeChecked();
-    for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Increase Hours" }).click();
-    await expect(suggestion(page)).toHaveText("Suggested: 31 — about 6 games each");
-
-    // More players → fewer games each; exactly 3 games each at 30 min is still 31, 10 players drops to 21.
-    await addGuests(page, ["Ed", "Flo", "Gil", "Hal"]);
-    await expect(suggestion(page)).toHaveText("Suggested: 31 — about 3 games each");
-    await addGuests(page, ["Ivy", "Jon"]);
-    await expect(suggestion(page)).toHaveText("Suggested: 21 — about 5 games each");
-    await expect(page.getByRole("radio", { name: "21 points" })).toBeChecked();
-  });
-
-  test("manual override sticks until 'Use suggestion'", async ({ page }) => {
-    await page.goto("/sessions/new");
-    await addGuests(page, ["Ann", "Bo", "Cy", "Di"]);
-    await expect(page.getByRole("button", { name: "Use suggestion" })).toHaveCount(0);
-
-    await pickPoints(page, 31);
-    await expect(page.getByRole("radio", { name: "31 points" })).toBeChecked();
-    await expect(page.getByRole("button", { name: "Use suggestion" })).toBeVisible();
-
-    // Suggestion changes, override stays.
-    await page.getByRole("button", { name: "Increase Courts" }).click();
-    await expect(suggestion(page)).toHaveText("Suggested: 31 — about 4 games each");
-    await expect(page.getByRole("button", { name: "Use suggestion" })).toHaveCount(0); // matches now
-    await page.getByRole("button", { name: "Decrease Courts" }).click();
-    await expect(page.getByRole("radio", { name: "31 points" })).toBeChecked();
-
-    await page.getByRole("button", { name: "Use suggestion" }).click();
-    await expect(page.getByRole("radio", { name: "21 points" })).toBeChecked();
-    await expect(page.getByRole("button", { name: "Use suggestion" })).toHaveCount(0);
-
-    // The chosen system is what gets saved.
-    await pickPoints(page, 31);
-    await startButton(page).click();
-    await expect(page).toHaveURL(/\/sessions\/(?!new$)[^/]+$/);
-    expect((await readStoredData<Session>(page, "session"))!.pointSystem).toBe(31);
+    await expect(page.getByText("1 court", { exact: true })).toBeVisible();
+    await expect(page.getByRole("spinbutton", { name: "Hours" })).toHaveCount(0);
+    await expect(page.getByText(/points|Suggested:/)).toHaveCount(0);
   });
 });
 

@@ -14,6 +14,7 @@ function ended(rows: Row[], playerCount = 8, courts: number[] = []): EndedSessio
     target: 21,
     startedAt: T0 + index * 20 * MIN,
     endedAt: T0 + index * 20 * MIN + 10 * MIN,
+    winner: score ? (score[0] > score[1] ? 0 : 1) : null,
     score,
   }));
   return {
@@ -305,5 +306,27 @@ describe("buildSummary", () => {
 
   it("returns no winners when nothing was scored", () => {
     expect(buildSummary(ended([[["p1", "p2"], ["p3", "p4"], null]])).topWinners).toEqual([]);
+  });
+});
+
+describe("rankStandings with a Winner picked without a Score (ADR-0012)", () => {
+  it("counts the picked Winner exactly like a scored win", () => {
+    const session = ended([
+      [["p1", "p2"], ["p3", "p4"], null],
+      [
+        ["p1", "p3"],
+        ["p2", "p4"],
+        [11, 9],
+      ],
+    ]);
+    session.matches[0]!.winner = 1;
+    expect(
+      rankStandings(session).map((w) => [w.place, w.name, w.wins, w.losses, w.played]),
+    ).toEqual([
+      [1, "p3", 2, 0, 2],
+      [2, "p1", 1, 1, 2],
+      [2, "p4", 1, 1, 2],
+      [4, "p2", 0, 2, 2],
+    ]);
   });
 });

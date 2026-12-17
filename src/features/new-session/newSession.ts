@@ -1,5 +1,5 @@
 import type { CreateSessionInput, NewPlayerInput } from "../../domain/engine/index.ts";
-import type { Club, ClubPlayer, PointSystem, SkillLevel } from "../../domain/types.ts";
+import type { Club, ClubPlayer, SkillLevel } from "../../domain/types.ts";
 import { namesEqual, normalizeName } from "../../domain/validation.ts";
 
 /** Select value for "No club (guests only)". Club ids are UUIDs, so this can't clash. */
@@ -8,9 +8,6 @@ export const NO_CLUB = "none";
 export const NO_CHOICE = "";
 
 export const COURTS_MIN = 1;
-export const HOURS_MIN = 1;
-export const HOURS_MAX = 12;
-export const HOURS_STEP = 1;
 export const MIN_PLAYERS = 4;
 
 export interface Guest {
@@ -88,8 +85,6 @@ export function planStart(args: {
   checkedIds: ReadonlySet<string>;
   guests: readonly Guest[];
   courts: number;
-  hours: number;
-  pointSystem: PointSystem;
   newId: () => string;
 }): StartPlan {
   const { club, guests } = args;
@@ -139,8 +134,6 @@ export function planStart(args: {
       name: normalizeName(args.name),
       clubId: club?.id ?? null,
       clubName: club?.name ?? null,
-      pointSystem: args.pointSystem,
-      plannedHours: args.hours,
       courts: args.courts,
       players,
     },

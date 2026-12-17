@@ -13,7 +13,7 @@ import {
   idNames,
   lineupOf,
   NAMES,
-  openScoreDialog,
+  openEndMatchDialog,
   parseTimer,
   playersOf,
   splitKey,
@@ -23,12 +23,12 @@ import {
 } from "./session-helpers.ts";
 
 test.describe("Session shell", () => {
-  test("shows the name, point system and Courts heading; Back goes Home with Resume", async ({
+  test("shows the name and Courts heading, with no Point system; Back goes Home with Resume", async ({
     page,
   }) => {
     await startSession(page);
-    await expect(page.getByText("21 pts")).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Courts" })).toBeVisible();
+    await expect(page.getByText(/\d+ pts/)).toHaveCount(0);
 
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page).toHaveURL(/\/$/);
@@ -313,12 +313,12 @@ test.describe("Ending and removing matches", () => {
     page,
   }) => {
     const { before, otherBefore } = await startFirstMatch(page);
-    const dialog = await openScoreDialog(page, 1);
+    const dialog = await openEndMatchDialog(page, 1);
 
     const teamA = before.a.join(" & ");
     const teamB = before.b.join(" & ");
-    await dialog.getByRole("textbox", { name: teamA, exact: true }).fill("21");
-    await dialog.getByRole("textbox", { name: teamB, exact: true }).fill("15");
+    await dialog.getByRole("textbox", { name: `${teamA} score`, exact: true }).fill("21");
+    await dialog.getByRole("textbox", { name: `${teamB} score`, exact: true }).fill("15");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
 
@@ -347,9 +347,15 @@ test.describe("Ending and removing matches", () => {
     page,
   }) => {
     const { before } = await startFirstMatch(page);
-    const dialog = await openScoreDialog(page, 1);
-    const fieldA = dialog.getByRole("textbox", { name: before.a.join(" & "), exact: true });
-    const fieldB = dialog.getByRole("textbox", { name: before.b.join(" & "), exact: true });
+    const dialog = await openEndMatchDialog(page, 1);
+    const fieldA = dialog.getByRole("textbox", {
+      name: `${before.a.join(" & ")} score`,
+      exact: true,
+    });
+    const fieldB = dialog.getByRole("textbox", {
+      name: `${before.b.join(" & ")} score`,
+      exact: true,
+    });
 
     await expect(dialog.getByRole("heading", { name: "End match — Court 1" })).toBeFocused();
     await expect(fieldA).not.toBeFocused();
@@ -363,24 +369,107 @@ test.describe("Ending and removing matches", () => {
     await expect(fieldA).toBeFocused();
   });
 
-  test("an invalid score shows messages and keeps the dialog open", async ({ page }) => {
+  test("picking a Winner with no Score ends the match, counts the win, and survives a reload", async ({
+    page,
+  }) => {
     const { before } = await startFirstMatch(page);
-    const dialog = await openScoreDialog(page, 1);
-    const fieldA = dialog.getByRole("textbox", { name: before.a.join(" & "), exact: true });
-    const fieldB = dialog.getByRole("textbox", { name: before.b.join(" & "), exact: true });
+    const dialog = await openEndMatchDialog(page, 1);
+    const teamB = before.b.join(" & ");
+
+    // Nothing picked yet: Save asks for a Winner and the match keeps going.
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByText("Pick who won, or end without a winner.")).toBeVisible();
+    expect((await storedSession(page)).matches[0]).toMatchObject({ status: "active" });
+
+    await dialog.getByRole("radiogroup", { name: "Who won?" }).getByText(teamB).click();
+    await expect(dialog.getByRole("radio", { name: teamB })).toBeChecked();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(court(page, 1).getByText("Idle", { exact: true })).toBeVisible();
+
+    const check = async () => {
+      const match = (await storedSession(page)).matches[0]!;
+      expect(match).toMatchObject({ status: "ended", number: 1, winner: 1, score: null });
+    };
+    await check();
+    await page.reload();
+    await expect(court(page, 1).getByText("Idle", { exact: true })).toBeVisible();
+    await check();
+  });
+
+  test("a Score moves the choice to the Team with more points; no points total is needed", async ({
+    page,
+  }) => {
+    const { before } = await startFirstMatch(page);
+    const dialog = await openEndMatchDialog(page, 1);
+    const teamA = before.a.join(" & ");
+    const teamB = before.b.join(" & ");
+    await expect(dialog.getByText(/at least/)).toHaveCount(0);
+
+    // Pick Team A, then type a pickleball Score Team B won: the choice follows the Score.
+    await dialog.getByRole("radiogroup", { name: "Who won?" }).getByText(teamA).click();
+    await expect(dialog.getByRole("radio", { name: teamA })).toBeChecked();
+    await dialog.getByRole("textbox", { name: `${teamA} score`, exact: true }).fill("7");
+    await dialog.getByRole("textbox", { name: `${teamB} score`, exact: true }).fill("11");
+    await expect(dialog.getByRole("radio", { name: teamB })).toBeChecked();
 
     await dialog.getByRole("button", { name: "Save" }).click();
-    await expect(dialog.getByText("Enter both scores, or end without a score.")).toBeVisible();
+    await expect(dialog).toBeHidden();
+    expect((await storedSession(page)).matches[0]).toMatchObject({
+      status: "ended",
+      winner: 1,
+      score: [7, 11],
+    });
+  });
+
+  test("Enter in the first score field moves to the second; Enter there saves", async ({
+    page,
+  }) => {
+    const { before } = await startFirstMatch(page);
+    const dialog = await openEndMatchDialog(page, 1);
+    const fieldA = dialog.getByRole("textbox", {
+      name: `${before.a.join(" & ")} score`,
+      exact: true,
+    });
+    const fieldB = dialog.getByRole("textbox", {
+      name: `${before.b.join(" & ")} score`,
+      exact: true,
+    });
+
+    await fieldA.click();
+    await fieldA.fill("11");
+    await fieldA.press("Enter");
+    await expect(fieldB).toBeFocused();
+    await fieldB.fill("7");
+    await fieldB.press("Enter");
+
+    await expect(dialog).toBeHidden();
+    expect((await storedSession(page)).matches[0]).toMatchObject({
+      status: "ended",
+      winner: 0,
+      score: [11, 7],
+    });
+  });
+
+  test("an invalid score shows messages and keeps the dialog open", async ({ page }) => {
+    const { before } = await startFirstMatch(page);
+    const dialog = await openEndMatchDialog(page, 1);
+    const fieldA = dialog.getByRole("textbox", {
+      name: `${before.a.join(" & ")} score`,
+      exact: true,
+    });
+    const fieldB = dialog.getByRole("textbox", {
+      name: `${before.b.join(" & ")} score`,
+      exact: true,
+    });
 
     await fieldA.fill("15");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByText("Enter both scores, or leave both empty.")).toBeVisible();
+
     await fieldB.fill("15");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog.getByText("Scores can't be level. One team has to win.")).toBeVisible();
-
-    await fieldA.fill("10");
-    await fieldB.fill("5");
-    await dialog.getByRole("button", { name: "Save" }).click();
-    await expect(dialog.getByText("The winning team needs at least 21 points.")).toBeVisible();
 
     await expect(dialog).toBeVisible();
     const session = await storedSession(page);
@@ -392,15 +481,15 @@ test.describe("Ending and removing matches", () => {
     await expect(court(page, 1).getByText("Playing", { exact: true })).toBeVisible();
   });
 
-  test("End without score stores a match with no score", async ({ page }) => {
+  test("End without winner stores a match with no Winner and no score", async ({ page }) => {
     await startFirstMatch(page);
-    const dialog = await openScoreDialog(page, 1);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    const dialog = await openEndMatchDialog(page, 1);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(dialog).toBeHidden();
 
     await expect(court(page, 1).getByText("Idle", { exact: true })).toBeVisible();
     const match = (await storedSession(page)).matches[0]!;
-    expect(match).toMatchObject({ status: "ended", number: 1, score: null });
+    expect(match).toMatchObject({ status: "ended", number: 1, winner: null, score: null });
     // An ended match still counts as played.
     await expect(court(page, 1).getByText("1 played")).toHaveCount(4);
   });
@@ -689,6 +778,7 @@ test.describe("Rehash when no one else can come in", () => {
       startedAt,
       target: 21,
       endedAt: startedAt + 10 * 60_000,
+      winner: null,
       score: null,
       status: "ended",
     });

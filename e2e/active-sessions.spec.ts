@@ -11,7 +11,7 @@ import {
   readStoredData,
   seedStorage,
 } from "./fixtures.ts";
-import { court, openScoreDialog } from "./session-helpers.ts";
+import { court, openEndMatchDialog } from "./session-helpers.ts";
 
 const roy: Account = { accountId: "roy-7k3f", name: "Roy Smith" };
 const ana: Account = { accountId: "ana-2222", name: "Ana Bell" };
@@ -253,8 +253,8 @@ test.describe("Shared active session", () => {
     await context.setOffline(true);
     await court(page, 1).getByRole("button", { name: "Start match" }).click();
     await expect(court(page, 1).getByText("Playing", { exact: true })).toBeVisible();
-    const dialog = await openScoreDialog(page, 1);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    const dialog = await openEndMatchDialog(page, 1);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(court(page, 1).getByText("Idle", { exact: true })).toBeVisible();
     await court(page, 1).getByRole("button", { name: "Start match" }).click();
     await expect(court(page, 1).getByText("Playing", { exact: true })).toBeVisible();
@@ -295,8 +295,8 @@ test.describe("Shared active session", () => {
     await seedStorage(page, { account: roy, sharedClubs: [riverside] });
     await startRiversideSession(page);
     await court(page, 1).getByRole("button", { name: "Start match" }).click();
-    const dialog = await openScoreDialog(page, 1);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    const dialog = await openEndMatchDialog(page, 1);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(court(page, 1).getByText("Idle", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "End session" }).click();
@@ -323,8 +323,8 @@ test.describe("Shared active session", () => {
     await seedStorage(page, { account: roy, sharedClubs: [riverside] });
     await startRiversideSession(page);
     await court(page, 1).getByRole("button", { name: "Start match" }).click();
-    const dialog = await openScoreDialog(page, 1);
-    await dialog.getByRole("button", { name: "End without score" }).click();
+    const dialog = await openEndMatchDialog(page, 1);
+    await dialog.getByRole("button", { name: "End without winner" }).click();
     await expect(court(page, 1).getByText("Idle", { exact: true })).toBeVisible();
     await expect.poll(async () => (await serverSession(page))?.session.matches.length).toBe(1);
 

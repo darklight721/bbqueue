@@ -9,7 +9,7 @@ import { useSessionView } from "../context.ts";
 /** "1 match in progress will…", "3 matches in progress will…" */
 function inProgressMessage(active: number): string | undefined {
   if (active === 0) return undefined;
-  return `${active} ${active === 1 ? "match" : "matches"} in progress will be ended without a score.`;
+  return `${active} ${active === 1 ? "match" : "matches"} in progress will be ended without a winner.`;
 }
 
 /** Deliberately quiet and last on the page: ends the night and shows the summary. */

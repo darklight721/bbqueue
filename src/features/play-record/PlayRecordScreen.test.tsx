@@ -81,6 +81,7 @@ function ended(id: string, at: number, scores: Score[], overrides: Partial<Ended
       target: 21,
       startedAt: at - 3_000_000 + index * 60_000,
       endedAt: at - 2_900_000 + index * 60_000,
+      winner: score ? (score[0] > score[1] ? 0 : 1) : null,
       score,
     })),
     ...overrides,
