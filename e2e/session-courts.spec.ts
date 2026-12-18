@@ -1378,3 +1378,149 @@ test.describe("Court levels", () => {
       .toEqual(["Ben", "Cat", "Dan", "Eve"]);
   });
 });
+
+test.describe("Replace", () => {
+  const sheet = (page: Page, name: string) =>
+    page.getByRole("dialog", { name: `Replace ${name}`, exact: true });
+  const group = (page: Page, name: string, label: string) =>
+    sheet(page, name).getByRole("list", { name: label, exact: true });
+  const notice = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
+
+  /** Ids are the names, so seeded Lineups can name players directly. */
+  async function openWith(
+    page: Page,
+    players: { name: string; skill?: SkillLevel; partner?: string }[],
+    courts: Parameters<typeof makeCourt>[1][],
+  ) {
+    const session = makeSession({
+      startedAt: Date.now() - 60_000,
+      players: players.map(({ name, skill = "intermediate", partner }) =>
+        makeSessionPlayer({
+          id: name,
+          name,
+          skill,
+          ...(partner ? { fixedPartnerId: partner } : {}),
+        }),
+      ),
+      courts: courts.map((overrides, i) => makeCourt(i + 1, overrides)),
+    });
+    await seedStorage(page, { session });
+    await page.goto(`/sessions/${session.id}`);
+    await expect(court(page, 1)).toBeVisible();
+    return session;
+  }
+
+  const named = (...names: string[]) => names.map((name) => ({ name }));
+  const teams = (a1: string, a2: string, b1: string, b2: string) => ({
+    lineup: {
+      teams: [
+        [a1, a2],
+        [b1, b2],
+      ] as [Team, Team],
+    },
+  });
+
+  test("the host replaces a Lineup player with a free player, which survives a reload", async ({
+    page,
+  }) => {
+    await openWith(page, named("Ana", "Ben", "Cat", "Dan", "Eve"), [
+      teams("Ana", "Ben", "Cat", "Dan"),
+    ]);
+
+    await court(page, 1).getByRole("button", { name: "Replace Ana", exact: true }).click();
+    await expect(sheet(page, "Ana")).toBeVisible();
+    await expect(sheet(page, "Ana")).toContainText("Court 1 · Team A");
+    await group(page, "Ana", "Free players").getByRole("button", { name: "Eve" }).click();
+    await expect(sheet(page, "Ana")).toBeHidden();
+
+    await expect(notice(page, "Eve is in for Ana")).toBeVisible();
+    expect(await lineupOf(court(page, 1))).toEqual({ a: ["Eve", "Ben"], b: ["Cat", "Dan"] });
+    // Ana is free again: in Players, and offered when Eve is replaced.
+    const anaRow = page
+      .getByRole("region", { name: "Players" })
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: "Sit out Ana", exact: true }) });
+    await expect(anaRow.getByText("Free", { exact: true })).toBeVisible();
+    await court(page, 1).getByRole("button", { name: "Replace Eve", exact: true }).click();
+    await expect(
+      group(page, "Eve", "Free players").getByRole("button", { name: "Ana" }),
+    ).toBeEnabled();
+    await sheet(page, "Eve").getByRole("button", { name: "Cancel" }).click();
+
+    await page.reload();
+    await expect(court(page, 1)).toBeVisible();
+    expect(await lineupOf(court(page, 1))).toEqual({ a: ["Eve", "Ben"], b: ["Cat", "Dan"] });
+  });
+
+  test("a player from another Court's Lineup comes over, and that Court's spot is filled again", async ({
+    page,
+  }) => {
+    await openWith(page, named("Ana", "Ben", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy"), [
+      teams("Ana", "Ben", "Cat", "Dan"),
+      teams("Eve", "Fay", "Gus", "Hal"),
+    ]);
+
+    await court(page, 1).getByRole("button", { name: "Replace Ana", exact: true }).click();
+    const eve = group(page, "Ana", "On another court's lineup").getByRole("button", {
+      name: "Eve",
+    });
+    await expect(eve).toContainText("In lineup · Court 2");
+    await eve.click();
+    await expect(sheet(page, "Ana")).toBeHidden();
+
+    await expect(notice(page, "Eve is in for Ana")).toBeVisible();
+    expect(await lineupOf(court(page, 1))).toEqual({ a: ["Eve", "Ben"], b: ["Cat", "Dan"] });
+    const court2 = playersOf(await lineupOf(court(page, 2)));
+    expect(court2).toEqual(expect.arrayContaining(["Fay", "Gus", "Hal"]));
+    expect(court2).not.toContain("Eve");
+    expect(["Ana", "Ivy"]).toContain(court2.find((name) => !["Fay", "Gus", "Hal"].includes(name)));
+  });
+
+  test("picking an Opponent makes the two trade places", async ({ page }) => {
+    await openWith(page, named("Ana", "Ben", "Cat", "Dan"), [teams("Ana", "Ben", "Cat", "Dan")]);
+
+    await court(page, 1).getByRole("button", { name: "Replace Ana", exact: true }).click();
+    // The teammate isn't offered.
+    await expect(sheet(page, "Ana").getByRole("button", { name: "Ben", exact: true })).toHaveCount(
+      0,
+    );
+    await group(page, "Ana", "Team B").getByRole("button", { name: "Dan" }).click();
+    await expect(sheet(page, "Ana")).toBeHidden();
+
+    expect(await lineupOf(court(page, 1))).toEqual({ a: ["Dan", "Ben"], b: ["Cat", "Ana"] });
+  });
+
+  test("players a hard rule keeps out are shown disabled, and a Fixed partner has no Replace", async ({
+    page,
+  }) => {
+    await openWith(
+      page,
+      [
+        { name: "Ana" },
+        { name: "Ben" },
+        { name: "Cat", partner: "Dan" },
+        { name: "Dan", partner: "Cat" },
+        { name: "Eve", skill: "beginner" },
+        { name: "Fay", partner: "Gus" },
+        { name: "Gus", partner: "Fay" },
+      ],
+      [{ levels: ["intermediate"], ...teams("Ana", "Ben", "Cat", "Dan") }],
+    );
+
+    await expect(court(page, 1).getByRole("button", { name: "Replace Ana" })).toBeVisible();
+    await expect(court(page, 1).getByRole("button", { name: "Replace Cat" })).toHaveCount(0);
+    await expect(court(page, 1).getByRole("button", { name: "Replace Dan" })).toHaveCount(0);
+
+    await court(page, 1).getByRole("button", { name: "Replace Ana", exact: true }).click();
+    const free = group(page, "Ana", "Free players");
+    await expect(free.getByRole("button", { name: "Eve" })).toBeDisabled();
+    await expect(free.getByRole("button", { name: "Eve" })).toContainText("Doesn't fit this court");
+    await expect(free.getByRole("button", { name: "Fay" })).toBeDisabled();
+    await expect(free.getByRole("button", { name: "Fay" })).toContainText("Fixed partner of Gus");
+    const opponents = group(page, "Ana", "Team B");
+    await expect(opponents.getByRole("button", { name: "Cat" })).toBeDisabled();
+    await expect(opponents.getByRole("button", { name: "Cat" })).toContainText(
+      "Fixed partner of Dan",
+    );
+  });
+});

@@ -1,7 +1,7 @@
-import { useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { PlayIcon, RefreshIcon, TrashIcon } from "../../../components/icons.tsx";
-import { rehashBlock } from "../../../domain/engine/index.ts";
+import { canReplace, rehashBlock } from "../../../domain/engine/index.ts";
 import type { Court, Match } from "../../../domain/types.ts";
 import { useSessionActions, useSessionView } from "../context.ts";
 import { TeamsView } from "../PlayerViews.tsx";
@@ -12,6 +12,7 @@ import { waitingText } from "./courtLevelsText.ts";
 import { MatchTimer } from "./MatchTimer.tsx";
 import { RehashBlockedSheet, type RehashBlock } from "./RehashBlockedSheet.tsx";
 import { RehashChoiceSheet } from "./RehashChoiceSheet.tsx";
+import { ReplaceSheet } from "./ReplaceSheet.tsx";
 import { EndMatchDialog } from "./EndMatchDialog.tsx";
 
 /** One Court: Busy (solid header, live timer, End match) or Idle (Lineup, Start match). */
@@ -119,6 +120,9 @@ function IdleCourt({ court }: { court: Court }) {
   const [blocked, setBlocked] = useState<RehashBlock | null>(null);
   /** Set while the "Rehash Court N" choice sheet is open. */
   const [choosing, setChoosing] = useState(false);
+  /** The Lineup player whose spot the Replace sheet is open for. */
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const closeReplace = useCallback(() => setReplacing(null), []);
 
   // The other Idle Courts holding a Lineup: Rehash all is offered only when there is one (an Idle
   // Court waiting for players adds nothing to it).
@@ -178,7 +182,17 @@ function IdleCourt({ court }: { court: Court }) {
             <span className="text-xs font-bold tracking-[0.14em] text-primary uppercase">
               Lineup
             </span>
-            <TeamsView teams={lineup.teams} />
+            <TeamsView
+              teams={lineup.teams}
+              replace={
+                readOnly
+                  ? undefined
+                  : {
+                      canReplace: (playerId) => canReplace(session, court.id, playerId),
+                      onReplace: setReplacing,
+                    }
+              }
+            />
           </div>
         ) : (
           <div className="flex h-full min-h-28 flex-col items-center justify-center rounded-field border-[1.5px] border-dashed border-base-300 px-4 text-center">
@@ -223,6 +237,7 @@ function IdleCourt({ court }: { court: Court }) {
           onCancel={() => setBlocked(null)}
         />
       )}
+      {readOnly ? null : <ReplaceSheet court={court} playerId={replacing} onClose={closeReplace} />}
       {readOnly || !choosing ? null : (
         <RehashChoiceSheet
           open

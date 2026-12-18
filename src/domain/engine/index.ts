@@ -42,6 +42,8 @@ export type { PlayerStats, PlayerStatus } from "./playerStats.ts";
 export { resolveOutcome, scoreWinner, validateScore } from "./scoring.ts";
 export type { ScoreError } from "./scoring.ts";
 export { upNext } from "./upNext.ts";
+export { canReplace, replaceLineupPlayer, replaceOptions } from "./replace.ts";
+export type { ReplaceBlock, ReplaceOption } from "./replace.ts";
 export {
   PLAYERS_PER_COURT,
   isRestricted,

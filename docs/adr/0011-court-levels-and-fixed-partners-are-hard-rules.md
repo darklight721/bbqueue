@@ -2,7 +2,9 @@
 
 Extends the hard rules of ADR-0009 (one Match is four Session players in two Teams of two; nobody is on two Courts at once). The soft-rule priority order is unchanged.
 
-The Session host can give a Court **Court levels** (the Skill levels a Session player needs to be picked onto it) and can make two Session players **Fixed partners** (they only ever play together, as one Team). We made both hard rules, applied to every pick the app makes: a Lineup, Rehash, Rehash all, replacing one player, Swap anyway and Up next. The soft rules (Rest, Rests in a row, Fairness, Team balance, Mixing) then run only among the players and splits the hard rules allow. Queues are hand-built, so they may split Fixed partners. They may not break Court levels.
+The Session host can give a Court **Court levels** (the Skill levels a Session player needs to be picked onto it) and can make two Session players **Fixed partners** (they only ever play together, as one Team). We made both hard rules, applied to every pick the app makes: a Lineup, Rehash, Rehash all, filling a spot someone left, Swap anyway and Up next. The soft rules (Rest, Rests in a row, Fairness, Team balance, Mixing) then run only among the players and splits the hard rules allow. Queues are hand-built, so they may split Fixed partners. They may not break Court levels.
+
+**Replace** (the host putting a player of their choosing into a Lineup) is hand-built too, but it keeps both hard rules: a Session player who doesn't fit the Court's Court levels, or who has a Fixed partner, can't be put in or taken out by Replace. Unlike a Queue, a Lineup is repaired by the engine whenever someone sits out, leaves, changes Skill level or gets a Fixed partner, and that repair would quietly undo a Replace that split Fixed partners. Replace ignores the soft rules on purpose: the host is overriding the app.
 
 ## Decisions
 

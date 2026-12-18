@@ -127,6 +127,38 @@ test.describe("Shared active session between two people", () => {
     await anaPage.context().close();
   });
 
+  test("the Player sees the host's Replace arrive, and has no Replace buttons", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const { club, anaPage } = await twoPeople(page, browser, baseURL);
+    await startSession(page, club);
+    await watchFromHome(anaPage);
+    await expect(court(anaPage, 1).getByText("Lineup", { exact: true })).toBeVisible();
+    await expect(anaPage.getByRole("button", { name: /^Replace / })).toHaveCount(0);
+
+    // Five players on one Court: Roy replaces the first Team A player with the one left free.
+    const first = court(page, 1).getByRole("list", { name: "Team A" }).getByRole("button").first();
+    const out = (await first.getAttribute("aria-label"))!.replace(/^Replace /, "");
+    await first.click();
+    const sheet = page.getByRole("dialog", { name: `Replace ${out}`, exact: true });
+    const free = sheet.getByRole("list", { name: "Free players", exact: true }).getByRole("button");
+    await expect(free).toHaveCount(1);
+    const incoming = (await free.getAttribute("aria-label"))!;
+    await free.click();
+    await expect(sheet).toBeHidden();
+
+    for (const viewer of [page, anaPage]) {
+      const teamA = court(viewer, 1).getByRole("list", { name: "Team A" });
+      await expect(teamA).toContainText(incoming);
+      await expect(teamA).not.toContainText(out);
+    }
+    await expect(anaPage.getByRole("button", { name: /^Replace / })).toHaveCount(0);
+
+    await anaPage.context().close();
+  });
+
   test("the Player sees the host's Court levels and Fixed partners, and can change neither", async ({
     page,
     browser,

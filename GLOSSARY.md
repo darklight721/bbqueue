@@ -147,8 +147,12 @@ _Avoid_: Leaderboard, champions
 ## Queueing
 
 **Lineup**:
-The four Session players (already split into Teams) proposed by the app for an Idle Court. Lineups on different Courts never share a player. A Lineup only holds Session players who fit its Court's Court levels, and keeps Fixed partners on one Team.
+The four Session players (already split into Teams) proposed by the app for an Idle Court, which the Session host can change one player at a time with Replace. Lineups on different Courts never share a player. A Lineup only holds Session players who fit its Court's Court levels, and keeps Fixed partners on one Team. A Lineup the host changed is still a Lineup: the app can change it again like any other.
 _Avoid_: Suggestion, available players
+
+**Replace**:
+The Session host putting a Session player of their choosing into one spot of a Lineup, in place of the player there, who becomes free. The new player may be free, or come from another Court's Lineup, whose spot the app then fills by its usual rules (perhaps with the player just replaced, perhaps not, perhaps leaving that Court without a Lineup). An Opponent from this Lineup's other Team can be picked too; then the two trade places. Keeps the hard rules (Court levels, Fixed partners) and on purpose ignores Rest and Fairness. The Replace sheet labels its first group "Free players"; that is UI copy for free Session players, not Spare players.
+_Avoid_: Edit, swap, substitute
 
 **Rehash**:
 Asking the app for a different Lineup for one Court, picked by the same rules as any Lineup. When no other players can come in without breaking Rest or Fairness, only the Teams change.

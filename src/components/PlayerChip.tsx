@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { SkillLevel } from "../domain/types.ts";
 import { SkillBadge } from "./SkillBadge.tsx";
 
@@ -14,6 +15,8 @@ export interface PlayerChipProps {
   /** Stacked only: right-align (e.g. Team B on a Court card). */
   align?: "start" | "end";
   className?: string;
+  /** Stacked only: shown right after the name (e.g. the pencil on a Replace button). */
+  nameAdornment?: ReactNode;
 }
 
 /** The standard way to show a player: name + Skill level + matches played. */
@@ -24,6 +27,7 @@ export function PlayerChip({
   layout = "stacked",
   align = "start",
   className = "",
+  nameAdornment,
 }: PlayerChipProps) {
   const played = <span className="whitespace-nowrap tabular-nums">{matchesPlayed} played</span>;
 
@@ -41,7 +45,14 @@ export function PlayerChip({
     <span
       className={`flex min-w-0 flex-col ${align === "end" ? "items-end text-right" : ""} ${className}`}
     >
-      <span className="max-w-full truncate text-lg leading-tight font-semibold">{name}</span>
+      {nameAdornment ? (
+        <span className="flex max-w-full min-w-0 items-center gap-1">
+          <span className="min-w-0 truncate text-lg leading-tight font-semibold">{name}</span>
+          {nameAdornment}
+        </span>
+      ) : (
+        <span className="max-w-full truncate text-lg leading-tight font-semibold">{name}</span>
+      )}
       <span
         className={`mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-base-content/65 ${align === "end" ? "flex-row-reverse" : ""}`}
       >
