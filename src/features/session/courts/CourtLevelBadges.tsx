@@ -12,8 +12,12 @@ export function CourtLevelBadges({ court, tone }: { court: Court; tone: "busy" |
     <ul aria-label="Court levels" className="order-first flex flex-wrap gap-1">
       {court.levels.map((level) => (
         // On a Busy Court's primary-coloured header, the tag sits on the card colour so it looks
-        // (and contrasts) the same as beside a player.
-        <li key={level} className={tone === "busy" ? "rounded-[0.3125rem] bg-base-100" : undefined}>
+        // (and contrasts) the same as beside a player. `flex` makes the item hug the tag: as a
+        // block it takes the line height, and the backing shows as a strip above the tag.
+        <li
+          key={level}
+          className={`flex ${tone === "busy" ? "rounded-[0.3125rem] bg-base-100" : ""}`}
+        >
           <SkillBadge skill={level} compact />
         </li>
       ))}
